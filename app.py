@@ -523,7 +523,7 @@ with tab_trainer:
     st.divider()
     for msg in reversed(st.session_state.trainer_messages):
         with st.chat_message(msg["role"]):
-        st.markdown(msg["content"], unsafe_allow_html=True)
+            st.markdown(msg["content"], unsafe_allow_html=True)
 
 
 # === 5. FÜL: HIVATALOS KIKÖTŐI DIPLOMA & ERŐSSÉG-GYENGESÉG MÉRLEG ===
