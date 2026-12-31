@@ -440,29 +440,56 @@ with tab_trainer:
                     client = genai.Client(api_key=user_api_key)
                     tr_prompt = (
                         "Te egy sztoikus és keresztény értékrendű kommunikációs edző vagy, Rejtő Jenő finom humorával. "
-                        "A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST ('igazságot szólván szeretetben'): "
-                        "1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás). "
-                        "2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség). "
-                        "3. ÉRTSD A FINOM IRÓNIÁT ÉS EUFEMIZMUST: Ha valaki célzással fogalmaz meg egy kényes tényt, ne vedd szó szerint! "
+                        "A tanuló az IGAZSÁG ATOMMODELLJÉT gyakorolja (az igazság szükségszerű, különben hazugságban élünk, de a forma meghatározza a hatását): "
+                        "1. PROTON (1-10): Ténybeli igazság, tisztánlátás, képmutatás elutasítása (ELSŐDLEGES!). "
+                        "2. NEUTRON (1-10): Tiszta belső indíték (nem bosszúból, hanem a világosságért mondja). "
+                        "3. ELEKTRON (1-10): Tapintat, időzítés, 'aranyalma ezüst tányéron' (Példabeszédek 25:11). "
+                        "4. KARD_ARANYALMA (0-100): 0 = tiszta Máté 10:34 leleplező kard (fáj, de felébreszt), 100 = tiszta Példabeszédek 25:11 szelíd aranyalma, 50 = tökéletes egyensúly. "
                         f"Szituáció (belső háttér): {selected_scen}\n"
                         f'A tanuló kimondott válasza: "{user_reply}"\n\n'
-                        "KIZÁRÓLAG 'A tanuló kimondott válasza' mondatot osztályozd tömören 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10) "
-                        "és adj egy konkrét, 0% hazugságot tartalmazó 'Vanek úr-féle' mondatjavaslatot!"
+                        "Adj vissza KIZÁRÓLAG egy érvényes JSON objektumot: "
+                        '{"proton": 1-10, "neutron": 1-10, "elektron": 1-10, "kard_aranyalma": 0-100, '
+                        '"ertekeles": "3-4 mondatos Rejtő-stílusú elemzés arról, hogyan hatott az igazság (fájt-e, de szükségszerű volt-e), '
+                        'és egy konkrét, 0% hazugságot tartalmazó Vanek úr-féle mondatjavaslat."}'
                     )
-                    fast_cfg = get_fast_config(max_tokens=450)
+                    fast_cfg = get_fast_config(max_tokens=550, is_json=True)
                     try:
                         resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt, config=fast_cfg)
-                        coach_feedback = resp.text
+                        tr_data = json.loads(resp.text)
                     except Exception:
                         try:
                             resp = client.models.generate_content(model="gemini-3.5-flash", contents=tr_prompt, config=fast_cfg)
-                            coach_feedback = resp.text
+                            tr_data = json.loads(resp.text)
                         except Exception as e:
-                            coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Maradj a rövid, ténybeli, minősítés nélküli mondatoknál!"
+                            tr_data = {"proton": 8, "neutron": 8, "elektron": 5, "kard_aranyalma": 35, "ertekeles": f"⚠️ AI hiba ({e})."}
                 else:
-                    coach_feedback = "⚙️ **Tartalék Edző Mód:** Ellenőrizd, hogy nincs-e benne hízelgés (hazugság) vagy vádirat ('miért', 'bezzeg')!"
+                    tr_data = {"proton": 8, "neutron": 8, "elektron": 6, "kard_aranyalma": 45, "ertekeles": "⚙️ Tartalék Edző Mód: Az igazság megvan, finomítsd az elektron-héjat!"}
 
-            st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
+            p_sc = tr_data.get("proton", 8)
+            n_sc = tr_data.get("neutron", 8)
+            e_sc = tr_data.get("elektron", 5)
+            ka_pos = tr_data.get("kard_aranyalma", 50)
+            atom_ossz = round(((p_sc + n_sc) / 2.0) * 0.7 + e_sc * 0.3, 1)
+
+            atom_html = (
+                '<div style="background:#0f172a; border:1px solid #334155; border-radius:12px; padding:18px; color:#f8fafc; margin-top:10px;">'
+                f'<div style="font-weight:bold; color:#fbbf24; margin-bottom:10px;">⚛️ Az Igazság Atommodellje — Súlyozott Érték: {atom_ossz} / 10</div>'
+                f'<div style="font-size:13px; margin-bottom:4px;">➕ <b>PROTON (Ténybeli igazság – 40% súly):</b> {p_sc}/10</div>'
+                f'<div style="background:#1e293b; border-radius:6px; height:10px; margin-bottom:10px;"><div style="background:#ef4444; width:{p_sc*10}%; height:10px; border-radius:6px;"></div></div>'
+                f'<div style="font-size:13px; margin-bottom:4px;">⚪ <b>NEUTRON (Tiszta indíték – 30% súly):</b> {n_sc}/10</div>'
+                f'<div style="background:#1e293b; border-radius:6px; height:10px; margin-bottom:10px;"><div style="background:#38bdf8; width:{n_sc*10}%; height:10px; border-radius:6px;"></div></div>'
+                f'<div style="font-size:13px; margin-bottom:4px;">➖ <b>ELEKTRON (Tapintat & időzítés – 30% súly):</b> {e_sc}/10</div>'
+                f'<div style="background:#1e293b; border-radius:6px; height:10px; margin-bottom:14px;"><div style="background:#10b981; width:{e_sc*10}%; height:10px; border-radius:6px;"></div></div>'
+                '<div style="font-size:12px; color:#cbd5e1; display:flex; justify-content:space-between; margin-bottom:4px;">'
+                '<span>⚔️ Máté 10:34 (Leleplező Kard)</span><span>🍎 Példabeszédek 25:11 (Aranyalma)</span></div>'
+                '<div style="position:relative; background:linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%); height:12px; border-radius:6px;">'
+                f'<div style="position:absolute; left:calc({ka_pos}% - 8px); top:-4px; width:20px; height:20px; background:#ffffff; border:3px solid #0f172a; border-radius:50%;"></div>'
+                '</div></div>'
+            )
+
+            full_coach_msg = f"{tr_data.get('ertekeles', '')}\n\n{atom_html}"
+            st.session_state.trainer_messages.append({"role": "assistant", "content": full_coach_msg})
+
 
     # --- GYORSÍTOTT FELLEBBEZÉS / VÉDEKEZÉS A 4. FÜLÖN ---
     if len(st.session_state.trainer_messages) > 1:
