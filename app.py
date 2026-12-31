@@ -431,7 +431,6 @@ with tab_trainer:
                         )
                         coach_feedback = resp.text
                     except Exception as e:
-                    except Exception as e:
                         coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Maradj a rövid, ténybeli, minősítés nélküli mondatoknál!"
                 else:
                     coach_feedback = "⚙️ **Tartalék Edző Mód:** Ellenőrizd, hogy nincs-e benne hízelgés (hazugság) vagy vádirat ('miért', 'bezzeg')!"
