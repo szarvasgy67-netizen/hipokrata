@@ -458,6 +458,19 @@ with tab_trainer:
             with st.spinner("Az AI kommunikációs edző elemzi a mondatodat..."):
                 if user_api_key and GENAI_AVAILABLE:
                     client = genai.Client(api_key=user_api_key)
+                    tr_prompt = f"""
+                    Te egy sztoikus és keresztény értékrendű kommunikációs edző vagy, Rejtő Jenő finom humorával.
+                    A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST ('igazságot szólván szeretetben'):
+                    1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
+                    2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
+                    3. Pontosan különítsd el a szereplőket (ki kinek a rokona, és kire vonatkoznak a jelzők)!
+
+                    Szituáció: {selected_scen}
+                    A tanuló tervezett válasza: "{user_reply}"
+
+                    Értékeld a válaszát 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
+                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
+                    """
                     try:
                         resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt)
                         coach_feedback = resp.text
