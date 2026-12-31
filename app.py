@@ -635,10 +635,10 @@ with tab_diploma:
                     "vegso_minosites": "Cum Laude Igazmondó & Sztoikus Gyakornok",
                     "atlag": "8.2 / 10"
                 }
-
         dip_html = f"""
         <div style="
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+
             border: 4px solid #f59e0b;
             border-radius: 16px;
             padding: 36px;
