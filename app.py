@@ -505,10 +505,17 @@ with tab_trainer:
                     A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST ('igazságot szólván szeretetben'):
                     1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
                     2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
-                    3. Pontosan különítsd el a szereplőket (ki kinek a rokona, és kire vonatkoznak a jelzők)!
+                    3. ÉRTSD A FINOM IRÓNIÁT ÉS EUFEMIZMUST: Ha valaki finoman, célzással fogalmaz meg egy kényes tényt
+                       (pl. 'úgy tűnt, nem ő tervezte a távozást' = nem önszántából ment el), ne vedd szó szerint,
+                       hanem értékeld a diplomáciai eleganciát!
 
-                    Szituáció: {selected_scen}
-                    A tanuló tervezett válasza: "{user_reply}"
+                    Szituáció (háttér): {selected_scen}
+                    A tanuló kimondott válasza: "{user_reply}"
+
+                    KIZÁRÓLAG 'A tanuló kimondott válasza' mondatot osztályozd 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
+                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
+                    """
+
 
                     Értékeld a válaszát 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
                     és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
