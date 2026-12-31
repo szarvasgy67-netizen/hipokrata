@@ -268,6 +268,46 @@ with tab_chat:
     for msg in reversed(st.session_state.hypo_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+    # --- FELLEBBEZÉS / VÉDEKEZÉS AZ 1. FÜLÖN ---
+    if len(st.session_state.hypo_messages) > 1:
+        with st.expander("⚖️ Igazságtalan volt a bíróság? Nyújts be Fellebbezést / Védőbeszédet!"):
+            appeal_1 = st.text_area(
+                "🗣️ Írd le a védekezésedet (miért nem volt igazságos az előző pontozás?):",
+                placeholder="Pl.: De hiszen én nem mondtam ki hangosan, amit gondoltam, csak jó szándékkal próbáltam...",
+                height=80,
+                key="appeal_box_1"
+            )
+            if st.button("⚖️ Fellebbezés beküldése & Ítélet felülvizsgálata", key="appeal_btn_1"):
+                if appeal_1.strip():
+                    last_ai_verdict = st.session_state.hypo_messages[-1]["content"]
+                    st.session_state.hypo_messages.append({"role": "user", "content": f"**⚖️ FELLEBBEZÉS:** {appeal_1}"})
+
+                    with st.spinner("A Kikötői Fellebbviteli Bíróság újratárgyalja az ügyet..."):
+                        if user_api_key and GENAI_AVAILABLE:
+                            client = genai.Client(api_key=user_api_key)
+                            app_prompt = f"""
+                            Te a Kikötői Fellebbviteli Erkölcsbíróság elnöke vagy (Rejtő Jenő finom humorával és keresztény-sztoikus igazságérzettel).
+                            Az előző ítéleted ez volt:
+                            {last_ai_verdict}
+
+                            A vádlott/résztvevő most benyújtotta a védekezését:
+                            "{appeal_1}"
+
+                            Ha jogos az érvelése (pl. félreértetted a szándékát vagy a kontextust), nagyvonalúan, humorral ismerd el,
+                            és adj neki KORRIGÁLT Képmutatás-Indexet és KORRIGÁLT 1-10-es jegyeket! Ha továbbra is sántít a védekezés,
+                            akkor szellemesen cáfold meg.
+                            """
+                            try:
+                                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app_prompt)
+                                new_verdict = f"### 🏛️ Fellebbviteli Ítélet (Felülvizsgálat)\n\n{resp.text}"
+                            except Exception:
+                                resp = client.models.generate_content(model="gemini-3.5-flash", contents=app_prompt)
+                                new_verdict = f"### 🏛️ Fellebbviteli Ítélet (Felülvizsgálat)\n\n{resp.text}"
+                        else:
+                            new_verdict = "🏛️ **Tartalék Felülvizsgálat:** A bíróság tudomásul vette a védekezésedet és enyhítő körülményként rögzítette!"
+
+                    st.session_state.hypo_messages.append({"role": "assistant", "content": new_verdict})
+                    st.rerun()
 
 # === 2. FÜL: MANUÁLIS KALKULÁTOR ===
 with tab_calc:
@@ -491,6 +531,46 @@ with tab_trainer:
     for msg in reversed(st.session_state.trainer_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+        # --- FELLEBBEZÉS / VÉDEKEZÉS A 4. FÜLÖN ---
+    if len(st.session_state.trainer_messages) > 1:
+        with st.expander("⚖️ Vitatod az Edző pontozását? Védd meg magad!"):
+            appeal_4 = st.text_area(
+                "🗣️ Miért volt jó a válaszod? (Védőbeszéd az Edzőnek):",
+                placeholder="Pl.: Nem léptem bírói szerepbe, csak tényszerűen lezártam a vitát...",
+                height=80,
+                key="appeal_box_4"
+            )
+            if st.button("⚖️ Védekezés elküldése az Edzőnek", key="appeal_btn_4"):
+                if appeal_4.strip():
+                    last_coach = st.session_state.trainer_messages[-1]["content"]
+                    st.session_state.trainer_messages.append({"role": "user", "content": f"**⚖️ VÉDŐBESZÉD:** {appeal_4}"})
+
+                    with st.spinner("Az Edző újraszámolja a jegyeidet..."):
+                        if user_api_key and GENAI_AVAILABLE:
+                            client = genai.Client(api_key=user_api_key)
+                            app4_prompt = f"""
+                            Te a sztoikus-keresztény kommunikációs edző vagy (Rejtő Jenő humorával).
+                            Az előző értékelésed ez volt:
+                            {last_coach}
+
+                            A tanuló most megvédte magát ezzel az érveléssel:
+                            "{appeal_4}"
+
+                            Értékeld a védőbeszédét! Ha jogos, amit mond, ismerd el sportszerűen (mint amikor Vanek úrnak mégis igaza lesz),
+                            és adj neki KORRIGÁLT jegyeket (Őszinteség /10, Diszkréció /10, Békesség /10)!
+                            """
+                            try:
+                                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app4_prompt)
+                                coach_re = f"### 🏛️ Edzői Felülvizsgálat\n\n{resp.text}"
+                            except Exception:
+                                resp = client.models.generate_content(model="gemini-3.5-flash", contents=app4_prompt)
+                                coach_re = f"### 🏛️ Edzői Felülvizsgálat\n\n{resp.text}"
+                        else:
+                            coach_re = "🏛️ **Edzői Felülvizsgálat:** Jogos a felvetés, a jegyeidet felfelé korrigáltuk!"
+
+                    st.session_state.trainer_messages.append({"role": "assistant", "content": coach_re})
+                    st.rerun()
+
 # === 5. FÜL: HIVATALOS KIKÖTŐI DIPLOMA & ERŐSSÉG-GYENGESÉG MÉRLEG ===
 with tab_diploma:
     st.header("📜 Hivatalos Kikötői Erkölcsi & Sztoikus Diploma")
