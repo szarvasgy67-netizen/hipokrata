@@ -72,8 +72,8 @@ def analyze_with_ai(text: str, api_key: str) -> dict:
           "s_val": 0-100 közötti szám (Kinyilatkoztatott elv / kifelé mutatott kép),
           "a_val": 0-100 közötti szám (Tényleges cselekvés / valódi belső szokás: ha csak a látszat/vendég kedvéért cselekszik másképp, mint ahogy hétköznap él, akkor az a_val ALACSONY, pl. 20-35!)
           "judge_val": 0-100 közötti szám (Mások számonkérése / rosszallása),
-          "pub_val": 0-100 közötti szám (Kirakat-effektus / látszat fenntartása),
-          "cost_val": 0-100 közötti szám (Áldozati költség / kényelmetlenség mértéke),
+          "pub_val": 0-100 közötti szám (Kirakat-effektus / látszat fenntartása: ha valaki NYÍLTAN, hangosan kimondja az igazat és nem játszik szerepet, akkor a pub_val és az s_val legyen ALACSONY, pl. 10-25, mert az őszinteség a képmutatás ellentéte!),
+          "cost_val": 0-100 közötti szám (Áldozati költség / biológiai vagy anyagi kényszer, pl. nagy éhség vagy fájdalom – ez enyhítő körülmény a képletben),
           "indoklas": "1-2 mondatos Rejtő Jenő-stílusú, szellemes értékelés erről az adott szereplőről."
         }
       ],
