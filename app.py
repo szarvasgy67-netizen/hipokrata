@@ -358,27 +358,30 @@ with tab_survival:
         ]
     })
 # === 4. FÜL: SZELEKTÍV IGAZMONDÁS & DISZKRÉCIÓ AI TRÉNER ===
-with tab_trainer:
-    st.header("🎓 Szelektív Igazmondás Tréner: Hogyan maradj 100% őszinte balhé nélkül?")
-    st.write("A legtöbb ember azt hiszi, csak két út van: **nyersen kimondani mindent** (robbanás) vagy **képmutatóan hazudni** (önfeladás). Pedig létezik a harmadik út: a **Sztoikus Diszkréció** (amit kimondasz, az 100% igaz, csak nem olvasod fel a teljes vádiratot).")
+    # Saját vagy előre megadott szituáció választása
+    scen_mode = st.radio(
+        "Milyen helyzeten gyakoroljunk?",
+        ["✍️ Saját szituációt írok be", "📋 Választok a minták közül"],
+        horizontal=True,
+        key="tr_mode_sel"
+    )
 
-    # 1. ELMÉLETI ALAPVETÉS (3 OSZLOP)
-    tr1, tr2, tr3 = st.columns(3)
-    tr1.error("**💥 1. Nyers Igazság-bomba**\n\n*„Karácsonykor féltél a bacilusoktól, most meg hirtelen meggyógyultál?”*\n\n**Eredmény:** 0% hazugság, de 100% családi háború – és téged állítanak be szörnyetegnek.")
-    tr2.warning("**🎭 2. Képmutató Hízelgés**\n\n*„Annyira megértettem a karácsonyi óvatosságodat, csodálatos vagy!”*\n\n**Eredmény:** Béke van, de meghazudtoltad önmagad, és belülről emészt az undor.")
-    tr3.success("**🎩 3. Szelektív Igazmondás**\n\n*„Örülök, hogy ma már jobban érzed magad és itt vagyunk.”*\n\n**Eredmény:** **0% hazugság** (tényleg örülsz, hogy le van tudva / találkoztok), **0% hízelgés**, és **100% nyugalom**.")
+    if scen_mode == "✍️ Saját szituációt írok be":
+        selected_scen = st.text_area(
+            "📝 Írd le a helyzetet (ki mit mondott vagy tett, amire reagálnod kell):",
+            placeholder="Pl.: A feleségem szóvá tette, hogy miért mondtam ki hangosan az asztalnál...",
+            height=90,
+            key="tr_custom_scen"
+        )
+    else:
+        TRAIN_SCENARIOS = [
+            "👵 Covert nárcisztikus anyósod szilveszterkor így fogad: 'Jaj, olyan érzékeny az egészségem, karácsonykor is majem belehaltam a vírusveszélybe, de értetek ma mindent feláldozok!'",
+            "🍽️ Az ebédlőasztalnál a feleséged az asztal alatt megrúgja a lábad, hogy hagyd abba az imát, majd később négyszemközt számonkéri: 'Miért kellett mindenkinek elmondanod, hogy miattam rövidíted le?'",
+            "👦 A fiad a barátnője előtt áradozik arról, milyen szuper a családi összhang, majd amikor a lány kimegy a mosdóba, feszülten odaszól neked: 'Ugye ma nem fogsz megint okoskodni?'",
+            "💼 Egy üzleti partner vagy rokon dicsekszik egy nyilvánvalóan eltúlzott, képmutató jótékonykodásával, és várja, hogy megdicsérd."
+        ]
+        selected_scen = st.selectbox("🎯 Válassz gyakorló szituációt:", TRAIN_SCENARIOS, key="tr_scen_sel")
 
-    st.divider()
-    st.subheader("🏋️‍♂️ Interaktív AI Kommunikációs Edzőterem")
-    st.write("Válassz egy provokatív helyzetet (vagy írj egy sajátot), írd le, **mit válaszolnál neki**, és az AI edző kiértékeli: sikerült-e elkerülni mind a hazugságot, mind a robbanást!")
-
-    # Gyakorló szituációk
-    TRAIN_SCENARIOS = [
-        "👵 Covert nárcisztikus anyósod szilveszterkor így fogad: 'Jaj, olyan érzékeny az egészségem, karácsonykor is majdnem belehaltam a vírusveszélybe, de értetek ma mindent feláldozok!'",
-        "🍽️ Az ebédlőasztalnál a feleséged az asztal alatt megrúgja a lábad, hogy hagyd abba az imát, majd később négyszemközt számonkéri: 'Miért kellett mindenkinek elmondanod, hogy miattam rövidíted le?'",
-        "👦 A fiad a barátnője előtt áradozik arról, milyen szuper a családi összhang, majd amikor a lány kimegy a mosdóba, feszülten odaszól neked: 'Ugye ma nem fogsz megint okoskodni?'",
-        "💼 Egy üzleti partner vagy rokon dicsekszik egy nyilvánvalóan eltúlzott, képmutató jótékonykodásával, és várja, hogy megdicsérd."
-    ]
 
     selected_scen = st.selectbox("🎯 Válassz gyakorló szituációt:", TRAIN_SCENARIOS, key="tr_scen_sel")
 
