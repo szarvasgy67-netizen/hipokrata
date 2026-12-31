@@ -487,3 +487,21 @@ st.divider()
 for msg in reversed(st.session_state.trainer_messages):
 with st.chat_message(msg["role"]):
 st.markdown(msg["content"])
+                    try:
+                        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt)
+                        coach_feedback = resp.text
+                    except Exception:
+                        try:
+                            resp = client.models.generate_content(model="gemini-3.5-flash", contents=tr_prompt)
+                            coach_feedback = resp.text
+                        except Exception as e:
+                            coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Maradj a rövid, ténybeli, minősítés nélküli mondatoknál!"
+                else:
+                    coach_feedback = "⚙️ **Tartalék Edző Mód:** Ellenőrizd, hogy nincs-e benne hízelgés (hazugság) vagy vádirat ('miért', 'bezzeg')!"
+
+            st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
+
+    st.divider()
+    for msg in reversed(st.session_state.trainer_messages):
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
