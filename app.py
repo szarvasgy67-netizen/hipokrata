@@ -421,6 +421,8 @@ with tab_trainer:
                         A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST (diszkréciót):
                         1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
                         2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
+                        3. Pontosan különítsd el a szereplőket (ki kinek a rokona, és kire vonatkoznak a jelzők)!
+
 
                         Szituáció: {selected_scen}
                         A tanuló tervezett válasza: "{user_reply}"
