@@ -1,0 +1,2 @@
+# hipokrata
+Képmutatás vidáman
