@@ -184,12 +184,14 @@ with st.sidebar:
 st.title("🎭 Képmutatás-Index & Keresztény Erkölcsi Bizonyítvány")
 st.caption("Stated vs. Revealed Preference • Többszereplős AI Osztályozó + Túlélési Stratégia + Szelektív Igazmondás Tréner")
 
-tab_chat, tab_calc, tab_survival, tab_trainer = st.tabs([
+tab_chat, tab_calc, tab_survival, tab_trainer, tab_diploma = st.tabs([
     "💬 1. AI Bizonyítvány & Detektor",
     "📊 2. Manuális Képlet-Kalkulátor",
     "🧭 3. Túlélési Stratégia",
-    "🎓 4. Szelektív Igazmondás Tréner (AI Edző)"
+    "🎓 4. Szelektív Igazmondás Tréner",
+    "📜 5. Hivatalos Kikötői Diploma"
 ])
+
 
 # === 1. FÜL: TÖBBSZEREPLŐS AI DETEKTOR & BIZONYÍTVÁNY ===
 with tab_chat:
@@ -489,3 +491,115 @@ with tab_trainer:
     for msg in reversed(st.session_state.trainer_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+# === 5. FÜL: HIVATALOS KIKÖTŐI DIPLOMA & ERŐSSÉG-GYENGESÉG MÉRLEG ===
+with tab_diploma:
+    st.header("📜 Hivatalos Kikötői Erkölcsi & Sztoikus Diploma")
+    st.write("A Kikötői Erkölcsbíróság összegzi az eddigi elemzéseidet és edzéseidet, majd kiállítja a személyre szabott bizonyítványodat: **miben vagy osztályelső, és miben buksz meg**!")
+
+    dip_name = st.text_input("✍️ Kinek a nevére állítsuk ki a diplomát?", value="Vanek Úr (Főkönyvelő & Igazmondó)", key="dip_student_name")
+
+    if st.button("🎓 Diploma Kiállítása & Személyiség-Mérleg Generálása", key="gen_dip_btn", type="primary"):
+        # Összegyűjtjük az eddigi beszélgetések szövegét
+        history_texts = [m["content"] for m in st.session_state.get("hypo_messages", []) if m["role"] == "user"]
+        trainer_texts = [m["content"] for m in st.session_state.get("trainer_messages", []) if m["role"] == "user"]
+        all_user_context = "\n".join(history_texts + trainer_texts)
+
+        if not all_user_context.strip():
+            all_user_context = "A felhasználó egyenes, őszinte volt pénzügyi vezető, aki utálja a képmutatást, néha túl nyersen kimondja az igazat, de tanulja a sztoikus és keresztény diszkréciót."
+
+        with st.spinner("A Dékanátus (Piszkos Fred és Vanek úr) aláírja a diplomádat..."):
+            if user_api_key and GENAI_AVAILABLE:
+                client = genai.Client(api_key=user_api_key)
+                dip_prompt = f"""
+                Te a Kikötői Erkölcsi Akadémia dékánja vagy (Rejtő Jenő finom humorával és keresztény-sztoikus értékrenddel).
+                Elemezd a felhasználó eddigi szituációit és reakcióit:
+                {all_user_context}
+
+                Adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi kulcsokkal:
+                - "erosseg_cim": "Miben vagy zseniális (pl. Radikális Őszinteség & Képmutatás-Radar: 10/10)"
+                - "erosseg_leiras": "2 mondatos, elismerő, humoros indoklás"
+                - "bukas_cim": "Miben buksz meg / pótvizsgázol (pl. Diplomáciai Kenőanyag & Kegyes Hallgatás: 2/10)"
+                - "bukas_leiras": "2 mondatos, önironikus, Rejtő-stílusú tanács, min érdemes még csiszolni"
+                - "vegso_minosites": "Pl. Summa Cum Laude Igazmondó & Sztoikus Gyakornok"
+                - "atlag": "8.4 / 10"
+                """
+                try:
+                    resp = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=dip_prompt,
+                        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7)
+                    )
+                    dip_data = json.loads(resp.text)
+                except Exception:
+                    dip_data = {
+                        "erosseg_cim": "💎 Radikális Őszinteség & Képmutatás-Radar (10/10)",
+                        "erosseg_leiras": "Sebészi pontossággal szúrod ki a farizeusi színjátékot és a kettős mércét, és sosem hazudsz magadnak.",
+                        "bukas_cim": "🕊️ Kegyes Hallgatás & Diplomáciai Fék (3/10)",
+                        "bukas_leiras": "Ha igazságtalanságot vagy asztal alatti bökdösést látsz, azonnal rántod a leplet – még akkor is, ha utána két napig fagyos a hangulat a konyhában.",
+                        "vegso_minosites": "Cum Laude Igazmondó & Sztoikus Gyakornok",
+                        "atlag": "8.2 / 10"
+                    }
+            else:
+                dip_data = {
+                    "erosseg_cim": "💎 Radikális Őszinteség & Képmutatás-Radar (10/10)",
+                    "erosseg_leiras": "Sebészi pontossággal szúrod ki a farizeusi színjátékot és a kettős mércét, és sosem hazudsz magadnak.",
+                    "bukas_cim": "🕊️ Kegyes Hallgatás & Diplomáciai Fék (3/10)",
+                    "bukas_leiras": "Ha igazságtalanságot vagy asztal alatti bökdösést látsz, azonnal rántod a leplet – még akkor is, ha utána két napig fagyos a hangulat a konyhában.",
+                    "vegso_minosites": "Cum Laude Igazmondó & Sztoikus Gyakornok",
+                    "atlag": "8.2 / 10"
+                }
+
+        dip_html = f"""
+        <div style="
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border: 4px solid #f59e0b;
+            border-radius: 16px;
+            padding: 36px;
+            color: #f8fafc;
+            text-align: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+            margin: 15px 0;
+        ">
+            <div style="color: #fbbf24; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; font-weight: bold;">
+                ⚓ Kikötői Erkölcsbíróság & Sztoikus Akadémia
+            </div>
+            <h1 style="color: #ffffff; font-size: 32px; margin: 10px 0;">
+                HIVATALOS ERKÖLCSI DIPLOMA
+            </h1>
+            <p style="color: #cbd5e1; font-size: 15px;">Ezúton tanúsítjuk, hogy</p>
+            <div style="font-size: 30px; font-weight: bold; color: #fbbf24; border-bottom: 2px solid #f59e0b; display: inline-block; padding: 4px 28px; margin-bottom: 18px;">
+                {dip_name}
+            </div>
+            <p style="color: #e2e8f0; font-size: 16px; margin-bottom: 22px;">
+                Minősítés: <b>{dip_data['vegso_minosites']}</b> • Összesített Átlag: <b>{dip_data['atlag']}</b>
+            </p>
+            <div style="display: flex; gap: 16px; flex-wrap: wrap; text-align: left; margin-bottom: 20px;">
+                <div style="flex: 1; min-width: 240px; background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; border-radius: 10px; padding: 16px;">
+                    <div style="color: #34d399; font-weight: bold; margin-bottom: 6px;">🏆 OSZTÁLYELSŐ (ERŐSSÉGED):</div>
+                    <div style="font-weight: bold; margin-bottom: 6px;">{dip_data['erosseg_cim']}</div>
+                    <div style="font-size: 14px; color: #e2e8f0;">{dip_data['erosseg_leiras']}</div>
+                </div>
+                <div style="flex: 1; min-width: 240px; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 10px; padding: 16px;">
+                    <div style="color: #f87171; font-weight: bold; margin-bottom: 6px;">💥 PÓTVIZSGA (MIBEN BUKSZ MEG):</div>
+                    <div style="font-weight: bold; margin-bottom: 6px;">{dip_data['bukas_cim']}</div>
+                    <div style="font-size: 14px; color: #e2e8f0;">{dip_data['bukas_leiras']}</div>
+                </div>
+            </div>
+            <div style="color: #94a3b8; font-size: 12px; display: flex; justify-content: space-between; margin-top: 12px;">
+                <span>Kiállítva: 2026. 12. 31. (Szilveszter)</span>
+                <span>Ellenjegyezte: Vanek úr & Piszkos Fred</span>
+            </div>
+        </div>
+        """
+
+        st.markdown(dip_html, unsafe_allow_html=True)
+
+        full_dip_download = f"<!DOCTYPE html><html lang='hu'><head><meta charset='UTF-8'><title>Diploma - {dip_name}</title></head><body style='background:#020617; padding:40px;'>{dip_html}</body></html>"
+        st.download_button(
+            label="📥 Diploma Letöltése (Nyomtatható / PDF-be menthető)",
+            data=full_dip_download,
+            file_name=f"Kikotoi_Erkolcsi_Diploma_{dip_name.replace(' ', '_')}.html",
+            mime="text/html",
+            type="primary"
+        )
