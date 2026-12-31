@@ -69,7 +69,7 @@ def analyze_with_ai(text: str, api_key: str) -> dict:
     """
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=text,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
