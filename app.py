@@ -513,8 +513,7 @@ with tab_trainer:
                     A tanuló kimondott válasza: "{user_reply}"
 
                     KIZÁRÓLAG 'A tanuló kimondott válasza' mondatot osztályozd 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
-                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
-                    """
+                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot
 
 
                     Értékeld a válaszát 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
