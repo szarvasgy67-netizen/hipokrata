@@ -386,53 +386,58 @@ with tab_survival:
         st.session_state.trainer_messages = [
             {
                 "role": "assistant",
-                "content": "Üdv az edzőteremben! Válassz fentről egy szituációt, és írd le ide a chatbe, **mit mondanál pontosan** ebben a helyzetben. Megnézem, mennyi benne a *hazugság*, mennyi a *robbanásveszély*, és adok egy tökéletes, **Vanek úr-kompatibilis** alternatívát!"
+                "content": "Üdv az edzőteremben! Írd le fentre a szituációt, alulra pedig a **tervezett válaszodat**, és kielemezzük, van-e benne hazugság vagy robbanásveszély!"
             }
         ]
 
-    for msg in st.session_state.trainer_messages:
+    # Válasz beviteli mező közvetlenül a szituáció alatt (nem csúszik el!)
+    user_reply = st.text_input(
+        "🗣️ Mit válaszolnál neki pontosan? (Írd ide a mondatodat):",
+        placeholder="Pl.: Örülök, hogy ma már jobban érzed magad és itt vagyunk.",
+        key="tr_reply_box"
+    )
+    send_tr = st.button("🎯 Válasz kiértékelése az AI Edzővel", key="tr_send_btn", type="primary")
+
+    if send_tr:
+        if not selected_scen.strip() or not user_reply.strip():
+            st.warning("⚠️ Írd be a szituációt és a tervezett válaszodat is!")
+        else:
+            st.session_state.trainer_messages.append({
+                "role": "user",
+                "content": f"**Szituáció:** *{selected_scen}*\n\n**Az én válaszom:** „{user_reply}”"
+            })
+
+            with st.spinner("Az AI kommunikációs edző elemzi a mondatodat..."):
+                if user_api_key and GENAI_AVAILABLE:
+                    try:
+                        client = genai.Client(api_key=user_api_key)
+                        tr_prompt = f"""
+                        Te egy sztoikus kommunikációs edző és viselkedésgazdaságtani mentor vagy, Rejtő Jenő finom humorával.
+                        A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST (diszkréciót):
+                        1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
+                        2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
+
+                        Szituáció: {selected_scen}
+                        A tanuló tervezett válasza: "{user_reply}"
+
+                        Értékeld a válaszát 3 szempontból (Hazugság %, Konfliktus-veszély %, Sztoikus Diszkréció %)
+                        és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
+                        """
+                        resp = client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=tr_prompt
+                        )
+                        coach_feedback = resp.text
+                    except Exception as e:
+                        coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Maradj a rövid, ténybeli, minősítés nélküli mondatoknál!"
+                else:
+                    coach_feedback = "⚙️ **Tartalék Edző Mód:** Ellenőrizd, hogy nincs-e benne hízelgés (hazugság) vagy vádirat ('miért', 'bezzeg')!"
+
+            st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
+
+    st.divider()
+    # Beszélgetés előzményeinek megjelenítése
+    for msg in reversed(st.session_state.trainer_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    user_reply = st.chat_input("Írd ide a válaszodat a szituációra...")
-
-    if user_reply:
-        st.session_state.trainer_messages.append({"role": "user", "content": f"**Szituáció:** *{selected_scen[:45]}...*\n\n**Az én válaszom:** „{user_reply}”"})
-        with st.chat_message("user"):
-            st.markdown(f"**Az én válaszom:** „{user_reply}”")
-
-        with st.spinner("Az AI kommunikációs edző elemzi a mondatodat..."):
-            if user_api_key and GENAI_AVAILABLE:
-                try:
-                    client = genai.Client(api_key=user_api_key)
-                    tr_prompt = f"""
-                    Te egy sztoikus kommunikációs edző és viselkedésgazdaságtani mentor vagy, Rejtő Jenő finom humorával.
-                    A tanuló (egy 59 éves, egyenes, őszinte, volt pénzügyi vezető) azt gyakorolja, hogyan használja a
-                    SZELEKTÍV IGAZMONDÁST (diszkréciót): vagyis úgy válaszoljon egy képmutató helyzetben, hogy:
-                    1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
-                    2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
-
-                    Szituáció: {selected_scen}
-                    A tanuló tervezett válasza: "{user_reply}"
-
-                    Értékeld a válaszát 3 szempontból (0-100% skálán) és adj konkrét, azonnal használható,
-                    0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot! Legyél támogató, gyakorlatias és szellemes.
-                    """
-                    resp = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=tr_prompt
-                    )
-                    coach_feedback = resp.text
-                except Exception as e:
-                    coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Próbálj meg egy rövid, tényszerű mondatot, amiben nincs minősítés (pl. *'Értem, örülök, hogy itt vagyunk'*)."
-            else:
-                coach_feedback = (
-                    "⚙️ **Tartalék Edző Mód (Adj meg AI kulcsot a személyre szabott elemzéshez!):**\n\n"
-                    "Ellenőrizd a mondatodat két kérdéssel:\n"
-                    "1. **Van benne olyan állítás, amit nem gondolsz komolyan?** (Ha igen, az hízelgés/képmutatás – húzd ki!)\n"
-                    "2. **Tartalmaz vádiratot vagy számonkérést?** (Ha igen, az robbanást okoz – vedd ki belőle a 'miért' és 'bezzeg' szavakat!)"
-                )
-
-        st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
-        with st.chat_message("assistant"):
-            st.markdown(coach_feedback)
