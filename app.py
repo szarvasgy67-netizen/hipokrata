@@ -153,7 +153,12 @@ with st.sidebar:
 st.title("🎭 Képmutatás-Index & Társadalmi Norma Mérő")
 st.caption("Stated vs. Revealed Preference • Valódi AI szubtextus-elemző + Komoly közgazdaságtani képlet + Rejtő Jenő diagnózis")
 
-tab_chat, tab_calc = st.tabs(["💬 1. AI Képmutatás-Detektor Chat", "📊 2. Manuális Képlet-Kalkulátor"])
+tab_chat, tab_calc, tab_survival = st.tabs([
+    "💬 1. AI Képmutatás-Detektor",
+    "📊 2. Manuális Képlet-Kalkulátor",
+    "🧭 3. Túlélési Stratégia Képmutatók Tengerén"
+])
+
 
 # === 1. FÜL: AI CHAT DETEKTOR ===
 with tab_chat:
@@ -249,3 +254,105 @@ with tab_calc:
 
     st.subheader(cim)
     st.info(leiras)
+# === 3. FÜL: TÚLÉLÉSI STRATÉGIA KÉPMUTATÓK TENGERÉN ===
+with tab_survival:
+    st.header("🧭 Túlélési Stratégia Képmutatók Tengerén")
+    st.write("A játékelmélet szerint a képmutatás leleplezésének mindig van **tranzakciós költsége**. Állítsd be a helyzetet, és nézd meg, mikor érdemes kardot rántani, és mikor érdemes Vanek úrként mosolyogva hátradőlni!")
+
+    s_col1, s_col2 = st.columns(2)
+    with s_col1:
+        partner_type = st.selectbox(
+            "🎭 Ki ül veled szemben az asztalnál?",
+            [
+                "Covert (rejtett) nárcisztikus rokon / anyós",
+                "Közeli családtag (pl. gyerek, házastárs)",
+                "Munkahelyi főnök / üzleti partner",
+                "Távoli ismerős / szomszéd / LinkedIn-huszár"
+            ],
+            key="surv_partner"
+        )
+        stake_level = st.slider("💰 Mekkora a tét számodra? (Pénz, méltóság, szabadidő):", 0, 100, 40, key="surv_stake")
+
+    with s_col2:
+        audience = st.radio(
+            "👀 Kik vannak jelen?",
+            [
+                "Négyszemközt vagytok (nincs közönség)",
+                "Nagyközönség / egész család / céges értekezlet (színpad)"
+            ],
+            key="surv_aud"
+        )
+        peace_value = st.slider("🕊️ Mennyit ér most neked a családi / munkahelyi béke?", 0, 100, 75, key="surv_peace")
+
+    st.divider()
+
+    # DÖNTÉSI MÁTRIX ÉS REJTŐ-STRATÉGIA
+    is_public = audience.startswith("Nagyközönség")
+    is_narc = partner_type.startswith("Covert")
+
+    if is_narc and is_public:
+        strategia_cim = "🛡️ Stratégia: A 'Szürke Szikla' (Gray Rock) + Belső Röhögés"
+        szin = "warning"
+        tanacs = (
+            "**TILOS a nyílt leleplezés!** Egy covert nárcisztikus a nyilvánosság előtt azonnal áldozatot játszik, "
+            "és téged állít be az érzéketlen szörnyetegnek. Olyan ez, mint Piszkos Freddel kártyázni a kikötői kocsmában: "
+            "ha rászólsz, hogy csal, ő borítja rád az asztalt és még te fizeted a cehhet.\n\n"
+            "* **Mit mondj?** Semleges, rövid, udvarias közhelyeket (*„De jó, hogy így alakult”*, *„Köszönjük a meghívást”*).\n"
+            "* **Mit nyerhetsz?** Megőrzöd az energiádat, nem adsz neki muníciót, belül pedig pontosan átlátod a színdarabot."
+        )
+    elif stake_level >= 75 and not is_narc:
+        strategia_cim = "⚔️ Stratégia: Kőkemény Határhúzás (Négyszemközt, tényekkel)"
+        szin = "error"
+        tanacs = (
+            "**Itt már túl magas a saját költséged!** Ha a másik fél kettős mércéje a te pénzedet, idődet vagy méltóságodat "
+            "veszélyezteti, nem szabad statisztálnod.\n\n"
+            "* **Hogyan csináld?** Ne a „képmutató” szót használd, hanem száraz pénzügyi/ténybeli ellentmondást mutass "
+            "(*„Múlt héten X-et beszéltünk, most Y történik – én ebben nem tudok részt venni”*).\n"
+            "* **Hol?** Lehetőleg négyszemközt, hogy ne kényszerítsd a másikat nyilvános arcvesztésre."
+        )
+    elif partner_type.startswith("Közeli családtag") and not is_public:
+        strategia_cim = "🪞 Stratégia: A Szelíd Tükör (Humorral és öniróniával)"
+        szin = "success"
+        tanacs = (
+            "**Ez a legjobb terep az őszinteségre!** Négyszemközt (pl. a fiaddal vagy a feleségeddel egy nyugodt pillanatban) "
+            "a közönség hiánya miatt nincs kényszer a szerepjátékra.\n\n"
+            "* **Hogyan csináld?** Egy Kabos Gyulás vagy Rejtő-stílusú félmosollyal jelezd, hogy átlátsz a szitán "
+            "(*„Látom, ma megint a díszdobozos bonbon-üzemmód ment a vendégeknek”*).\n"
+            "* **Eredmény:** Nem lesz belőle háború, mégis elülteted a valóság magját."
+        )
+    else:
+        strategia_cim = "🎩 Stratégia: Vanek úr-féle Csendes Derű (Kegyes Kenőanyag)"
+        szin = "info"
+        tanacs = (
+            "**Ne pazarolj drága lőszert verébre!** Ha alacsony a tét és fontos a béke, a társadalmi színjáték csak "
+            "ártalmatlan kenőanyag.\n\n"
+            "* **Mit tegyél?** Bólints egyet, mosolyogj, és gondolj arra, hogy ez csak egy 15 perces színdarab, "
+            "amiben te vagy a legokosabb néző a páholyban."
+        )
+
+    st.subheader(strategia_cim)
+    if szin == "warning":
+        st.warning(tanacs)
+    elif szin == "error":
+        st.error(tanacs)
+    elif szin == "success":
+        st.success(tanacs)
+    else:
+        st.info(tanacs)
+
+    st.divider()
+    st.subheader("💬 Gyors Diplomáciai Fordító (Hogyan mondd ki őszintén, balhé nélkül?)")
+    st.table({
+        "🤬 Amit valójában gondolsz (100% őszinteség)": [
+            "„Karácsonykor féltél a bacilusoktól, most meg hirtelen meggyógyultál?”",
+            "„Megböktél az asztal alatt, hogy fogjam rövidre az imát!”",
+            "„Csak a barátnőd előtt játszod itt a mintagyereket!”",
+            "„Ez az egész csak egy képmutató színjáték.”"
+        ],
+        "🎩 Amit Vanek úr mond (0% képmutatás, 100% túlélés)": [
+            "„Örülök, hogy ma már jobban érzed magad és tudunk találkozni.”",
+            "„Kívánok mindenkinek áldott, békés új évet – jó étvágyat!”",
+            "„Jó látni, hogy ilyen remek formában vagy ma este.”",
+            "„Érdekes nézőpont, maradjunk ennyiben.”"
+        ]
+    })
