@@ -247,6 +247,7 @@ with tab_chat:
     for msg in reversed(st.session_state.hypo_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+            
 # === 2. FÜL: MANUÁLIS KALKULÁTOR ===
 with tab_calc:
     st.subheader("Számold ki kézzel a Képmutatás-Indexet!")
@@ -522,7 +523,8 @@ with tab_trainer:
     st.divider()
     for msg in reversed(st.session_state.trainer_messages):
         with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+        st.markdown(msg["content"], unsafe_allow_html=True)
+
 
 # === 5. FÜL: HIVATALOS KIKÖTŐI DIPLOMA & ERŐSSÉG-GYENGESÉG MÉRLEG ===
 with tab_diploma:
