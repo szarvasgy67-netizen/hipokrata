@@ -153,10 +153,11 @@ with st.sidebar:
 st.title("🎭 Képmutatás-Index & Társadalmi Norma Mérő")
 st.caption("Stated vs. Revealed Preference • Valódi AI szubtextus-elemző + Komoly közgazdaságtani képlet + Rejtő Jenő diagnózis")
 
-tab_chat, tab_calc, tab_survival = st.tabs([
+tab_chat, tab_calc, tab_survival, tab_trainer = st.tabs([
     "💬 1. AI Képmutatás-Detektor",
     "📊 2. Manuális Képlet-Kalkulátor",
-    "🧭 3. Túlélési Stratégia Képmutatók Tengerén"
+    "🧭 3. Túlélési Stratégia",
+    "🎓 4. Szelektív Igazmondás Tréner (AI Edző)"
 ])
 
 
@@ -356,3 +357,82 @@ with tab_survival:
             "„Érdekes nézőpont, maradjunk ennyiben.”"
         ]
     })
+# === 4. FÜL: SZELEKTÍV IGAZMONDÁS & DISZKRÉCIÓ AI TRÉNER ===
+with tab_trainer:
+    st.header("🎓 Szelektív Igazmondás Tréner: Hogyan maradj 100% őszinte balhé nélkül?")
+    st.write("A legtöbb ember azt hiszi, csak két út van: **nyersen kimondani mindent** (robbanás) vagy **képmutatóan hazudni** (önfeladás). Pedig létezik a harmadik út: a **Sztoikus Diszkréció** (amit kimondasz, az 100% igaz, csak nem olvasod fel a teljes vádiratot).")
+
+    # 1. ELMÉLETI ALAPVETÉS (3 OSZLOP)
+    tr1, tr2, tr3 = st.columns(3)
+    tr1.error("**💥 1. Nyers Igazság-bomba**\n\n*„Karácsonykor féltél a bacilusoktól, most meg hirtelen meggyógyultál?”*\n\n**Eredmény:** 0% hazugság, de 100% családi háború – és téged állítanak be szörnyetegnek.")
+    tr2.warning("**🎭 2. Képmutató Hízelgés**\n\n*„Annyira megértettem a karácsonyi óvatosságodat, csodálatos vagy!”*\n\n**Eredmény:** Béke van, de meghazudtoltad önmagad, és belülről emészt az undor.")
+    tr3.success("**🎩 3. Szelektív Igazmondás**\n\n*„Örülök, hogy ma már jobban érzed magad és itt vagyunk.”*\n\n**Eredmény:** **0% hazugság** (tényleg örülsz, hogy le van tudva / találkoztok), **0% hízelgés**, és **100% nyugalom**.")
+
+    st.divider()
+    st.subheader("🏋️‍♂️ Interaktív AI Kommunikációs Edzőterem")
+    st.write("Válassz egy provokatív helyzetet (vagy írj egy sajátot), írd le, **mit válaszolnál neki**, és az AI edző kiértékeli: sikerült-e elkerülni mind a hazugságot, mind a robbanást!")
+
+    # Gyakorló szituációk
+    TRAIN_SCENARIOS = [
+        "👵 Covert nárcisztikus anyósod szilveszterkor így fogad: 'Jaj, olyan érzékeny az egészségem, karácsonykor is majdnem belehaltam a vírusveszélybe, de értetek ma mindent feláldozok!'",
+        "🍽️ Az ebédlőasztalnál a feleséged az asztal alatt megrúgja a lábad, hogy hagyd abba az imát, majd később négyszemközt számonkéri: 'Miért kellett mindenkinek elmondanod, hogy miattam rövidíted le?'",
+        "👦 A fiad a barátnője előtt áradozik arról, milyen szuper a családi összhang, majd amikor a lány kimegy a mosdóba, feszülten odaszól neked: 'Ugye ma nem fogsz megint okoskodni?'",
+        "💼 Egy üzleti partner vagy rokon dicsekszik egy nyilvánvalóan eltúlzott, képmutató jótékonykodásával, és várja, hogy megdicsérd."
+    ]
+
+    selected_scen = st.selectbox("🎯 Válassz gyakorló szituációt:", TRAIN_SCENARIOS, key="tr_scen_sel")
+
+    if "trainer_messages" not in st.session_state:
+        st.session_state.trainer_messages = [
+            {
+                "role": "assistant",
+                "content": "Üdv az edzőteremben! Válassz fentről egy szituációt, és írd le ide a chatbe, **mit mondanál pontosan** ebben a helyzetben. Megnézem, mennyi benne a *hazugság*, mennyi a *robbanásveszély*, és adok egy tökéletes, **Vanek úr-kompatibilis** alternatívát!"
+            }
+        ]
+
+    for msg in st.session_state.trainer_messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    user_reply = st.chat_input("Írd ide a válaszodat a szituációra...")
+
+    if user_reply:
+        st.session_state.trainer_messages.append({"role": "user", "content": f"**Szituáció:** *{selected_scen[:45]}...*\n\n**Az én válaszom:** „{user_reply}”"})
+        with st.chat_message("user"):
+            st.markdown(f"**Az én válaszom:** „{user_reply}”")
+
+        with st.spinner("Az AI kommunikációs edző elemzi a mondatodat..."):
+            if user_api_key and GENAI_AVAILABLE:
+                try:
+                    client = genai.Client(api_key=user_api_key)
+                    tr_prompt = f"""
+                    Te egy sztoikus kommunikációs edző és viselkedésgazdaságtani mentor vagy, Rejtő Jenő finom humorával.
+                    A tanuló (egy 59 éves, egyenes, őszinte, volt pénzügyi vezető) azt gyakorolja, hogyan használja a
+                    SZELEKTÍV IGAZMONDÁST (diszkréciót): vagyis úgy válaszoljon egy képmutató helyzetben, hogy:
+                    1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
+                    2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
+
+                    Szituáció: {selected_scen}
+                    A tanuló tervezett válasza: "{user_reply}"
+
+                    Értékeld a válaszát 3 szempontból (0-100% skálán) és adj konkrét, azonnal használható,
+                    0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot! Legyél támogató, gyakorlatias és szellemes.
+                    """
+                    resp = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=tr_prompt
+                    )
+                    coach_feedback = resp.text
+                except Exception as e:
+                    coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Próbálj meg egy rövid, tényszerű mondatot, amiben nincs minősítés (pl. *'Értem, örülök, hogy itt vagyunk'*)."
+            else:
+                coach_feedback = (
+                    "⚙️ **Tartalék Edző Mód (Adj meg AI kulcsot a személyre szabott elemzéshez!):**\n\n"
+                    "Ellenőrizd a mondatodat két kérdéssel:\n"
+                    "1. **Van benne olyan állítás, amit nem gondolsz komolyan?** (Ha igen, az hízelgés/képmutatás – húzd ki!)\n"
+                    "2. **Tartalmaz vádiratot vagy számonkérést?** (Ha igen, az robbanást okoz – vedd ki belőle a 'miért' és 'bezzeg' szavakat!)"
+                )
+
+        st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
+        with st.chat_message("assistant"):
+            st.markdown(coach_feedback)
