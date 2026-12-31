@@ -188,28 +188,39 @@ with tab_chat:
         with st.chat_message("user"):
             st.markdown(prompt_to_process)
 
-        with st.spinner("Az AI elemzi a szavak és tettek közötti szakadékot..."):
+        with st.spinner("Az Erkölcsbíróság külön-külön mérlegre teszi a szereplőket..."):
             if user_api_key and GENAI_AVAILABLE:
                 try:
                     res = analyze_with_ai(prompt_to_process, user_api_key)
                 except Exception as e:
                     st.warning(f"AI hiba történt ({e}), átváltottam a tartalék motorra.")
-                    res = analyze_fallback(prompt_to_process)
+                    fb = analyze_fallback(prompt_to_process)
+                    res = {
+                        "forras": fb["forras"],
+                        "szereplok": [{"nev": "Főszereplő", "math": fb["math"], "params": fb["params"], "indoklas": fb["szoveg"]}],
+                        "osszegzes": "Tartalék üzemmód: adj meg érvényes AI kulcsot a többszereplős bontáshoz."
+                    }
             else:
-                res = analyze_fallback(prompt_to_process)
+                fb = analyze_fallback(prompt_to_process)
+                res = {
+                    "forras": fb["forras"],
+                    "szereplok": [{"nev": "Főszereplő", "math": fb["math"], "params": fb["params"], "indoklas": fb["szoveg"]}],
+                    "osszegzes": "Tartalék üzemmód: adj meg AI kulcsot a többszereplős bontáshoz."
+                }
 
-        score = res["math"]["score"]
-        kategoria = "🤝 Normál Társadalmi Norma / Kegyes Udvariasság" if score < 35.0 else "🎭 Képmutatás-gyanús Kettős Mérce"
-        p = res["params"]
+        reply_parts = [f"*{res['forras']}*\n"]
+        for sz in res["szereplok"]:
+            sc = sz["math"]["score"]
+            ikon = "🟢" if sc < 20 else ("🟡" if sc < 40 else ("🟠" if sc < 65 else "🔴"))
+            p = sz["params"]
+            reply_parts.append(
+                f"### {ikon} {sz['nev']}: **{sc} / 100 pont**\n"
+                f"{sz['indoklas']}\n"
+                f"*Paraméterek: Elv `{p['s_val']}%` | Tett `{p['a_val']}%` | Számonkérés `{p['judge_val']}%` | Kirakat `{p['pub_val']}%` | Áldozat `{p['cost_val']}%`*\n"
+            )
+        reply_parts.append(f"---\n**⚖️ Kikötői Ítélet:** {res['osszegzes']}")
+        reply = "\n".join(reply_parts)
 
-        reply = f"""
-### {kategoria} — **{score} / 100 pont**
-*{res['forras']}*
-
-{res['szoveg']}
-
-📊 **Becsült paraméterek:** Elv ($S$): `{p['s_val']}%` | Tett ($A$): `{p['a_val']}%` | Kioktatás: `{p['judge_val']}%` | Kirakat: `{p['pub_val']}%` | Áldozati költség: `{p['cost_val']}%`
-"""
         st.session_state.hypo_messages.append({"role": "assistant", "content": reply})
         with st.chat_message("assistant"):
             st.markdown(reply)
