@@ -1,150 +1,158 @@
-import re
-import random
+import os
+import json
 import streamlit as st
+
+try:
+    from google import genai
+    from google.genai import types
+    GENAI_AVAILABLE = True
+except ImportError:
+    GENAI_AVAILABLE = False
 
 st.set_page_config(page_title="Képmutatás-Index & Társadalmi Norma Mérő", page_icon="🎭", layout="wide")
 
-# --- REJTŐ JENŐI STÍLUSÚ DIAGNÓZISOK ---
-def get_verdict(score: float):
+# --- KOMOLY KÖZGAZDASÁGTANI KÉPLET ---
+def calculate_hypocrisy_index(s_val: float, a_val: float, judge_val: float, pub_val: float, cost_val: float) -> dict:
+    gap = max(0.0, s_val - a_val)
+    m_mult = 1.0 + 0.5 * (judge_val / 100.0)   # Prédikációs / kioktatási szorzó (1.0 - 1.5)
+    v_mult = 1.0 + 0.4 * (pub_val / 100.0)     # Kirakat / Virtue Signaling szorzó (1.0 - 1.4)
+    c_disc = 1.0 - 0.3 * (cost_val / 100.0)    # Áldozati költség enyhítés (0.7 - 1.0)
+
+    ki_score = round(min(100.0, gap * m_mult * v_mult * c_disc), 1)
+    return {
+        "score": ki_score,
+        "gap": round(gap, 1),
+        "m_mult": round(m_mult, 2),
+        "v_mult": round(v_mult, 2),
+        "c_disc": round(c_disc, 2)
+    }
+
+def get_fallback_verdict(score: float):
     if score < 15:
         return (
             "🟢 0–14 pont: Sztoikus Szent vagy Vanek úr",
             "Itt kérem nincs semmi látnivaló. Amit mondasz, azt teszed, sőt néha még többet is. "
-            "Annyira egyenes vagy, hogy Piszkos Fred két lépés távolságot tartana tőled, nehogy átragadjon rá a becsület."
+            "Piszkos Fred két lépés távolságot tartana tőled, nehogy átragadjon rá a becsület."
         )
     elif score < 35:
         return (
             "🟡 15–34 pont: Normál Társadalmi Norma (Kegyes Kenőanyag)",
             "Ez nem képmutatás, hanem a civilizáció túlélési eszköze. Olyan, mint amikor azt mondod a főnöknek, "
-            "hogy 'milyen érdekes prezentáció volt', miközben a lelked a Szingapúri kikötőben süllyed el. Teljesen normális."
+            "hogy 'milyen érdekes prezentáció volt', miközben a lelked a Szingapúri kikötőben süllyed el."
         )
     elif score < 65:
         return (
             "🟠 35–64 pont: Fülig Jimmy-féle Rugalmas Erkölcs",
             "Itt már rezeg a léc! Az elveid szilárdak, mint a szikla – egészen addig, amíg nem kell érte fizetni "
-            "vagy lemondani a második adag pacalról. Másoknál szigorúan számonkéred, magadnak viszont felmentést adsz."
+            "vagy lemondani a második adag pacalról. Másoknál szigorúan számonkéred, magadnak felmentést adsz."
         )
     else:
         return (
             "🔴 65–100 pont: Piszkos Fred-szintű Kőkemény Képmutatás",
-            "Gratulálok! Ez már a kettős mérce olimpiai bajnoki címe. Miközben a fedélzeten a mértékletességről "
-            "szónokolsz, a kabinban már csapolod a kapitány rumoshordóját – és még te vagy felháborodva, ha valaki szimatol."
+            "Ez már a kettős mérce olimpiai bajnoki címe. Miközben a fedélzeten a mértékletességről szónokolsz, "
+            "a kabinban már csapolod a kapitány rumoshordóját – és még te vagy felháborodva, ha valaki szimatol."
         )
 
-# --- BEÉPÍTETT CHAT ELEMZŐ MOTOR (HEURISZTIKUS NLP + MATEK) ---
-def analyze_chat_scenario(text: str) -> dict:
-    t = text.lower()
+# --- 1. MOTOR: VALÓDI AI ELEMZŐ (GEMINI STRUCTURED JSON) ---
+def analyze_with_ai(text: str, api_key: str) -> dict:
+    client = genai.Client(api_key=api_key)
+    system_prompt = """
+    Te egy viselkedésgazdaságtani elemző vagy, aki Rejtő Jenő (Piszkos Fred, Fülig Jimmy, Vanek úr) stílusában fogalmaz,
+    de a háttérben kőkemény közgazdaságtani paramétereket (Stated vs. Revealed Preference) becsülsz meg.
+    Elemezd a felhasználó által leírt szituációt, és adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi kulcsokkal:
+    - "s_val": szám 0 és 100 között (Kinyilatkoztatott elv erőssége - mennyire hirdeti/állítja az elvet)
+    - "a_val": szám 0 és 100 között (Tényleges cselekvés - mennyire tartja be a valóságban)
+    - "judge_val": szám 0 és 100 között (Kioktatási faktor - mennyire ítél el másokat ugyanezért)
+    - "pub_val": szám 0 és 100 között (Kirakat-effektus / Virtue Signaling - mennyire posztolja/fitogtatja)
+    - "cost_val": szám 0 és 100 között (Áldozati költség - mennyire drága vagy fájdalmas lenne betartani az elvet)
+    - "rejto_elemzes": magyar nyelvű, szellemes, Rejtő Jenő fordulataival fűszerezett, de közgazdaságilag tűpontos 3-4 mondatos értékelés a konkrét sztoriról.
+    """
 
-    # 1. Ellentmondás / Kettős mérce jelzők (Stated vs Revealed)
-    contrast_words = ["de ", "közben", "viszont", "mégis", "miközben", "ellenben", "ugyanakkor", "titokban", "fű alatt", "kivéve", "nekem"]
-    preach_words = ["hirdetem", "papok", "predikál", "elítélem", "posztolom", "követelem", "oktat", "számonkér", "hangsúlyozom", "mindig mondom", "elvem", "fontosnak tartom", "küzdök"]
-    hypocrisy_triggers = ["magánrepülő", "suv", "terepjáró", "offshore", "feketén", "számla nélkül", "diéta", "torta", "csoki", "környezetvédelem", "klíma", "zöld", "spórol", "luxus", "őszinte", "hazud", "hűség", "csal"]
-
-    contrast_hits = sum(1 for w in contrast_words if w in t)
-    preach_hits = sum(1 for w in preach_words if w in t)
-    trigger_hits = sum(1 for w in hypocrisy_triggers if w in t)
-
-    # Kinyilatkoztatott elv (S) és Tényleges cselekvés (A) becslése a szövegből
-    stated_est = min(98, 55 + preach_hits * 14 + trigger_hits * 6)
-    action_est = max(10, 65 - contrast_hits * 18 - trigger_hits * 8)
-
-    if contrast_hits == 0 and preach_hits == 0:
-        # Általános társadalmi udvariasság esete
-        stated_est = 60
-        action_est = 42
-
-    gap = max(0, stated_est - action_est)
-    moralizing = 1.0 + min(0.45, preach_hits * 0.15)
-    visibility = 1.0 + min(0.35, (1 if any(x in t for x in ["poszt", "linkedin", "facebook", "insta", "mindenkinek", "nyilvános"]) else 0.15))
-
-    raw_score = min(100.0, gap * moralizing * visibility)
-    # Kis determinisztikus szórás a szöveg hossza alapján, hogy életszerű legyen
-    final_score = round(min(100.0, max(5.0, raw_score)), 1)
-
-    is_norm = final_score < 35.0
-    kategoria = "🤝 Normál Társadalmi Norma / Kegyes Udvariasság" if is_norm else "🎭 Képmutatás-gyanús Kettős Mérce"
-
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=text,
+        config=types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            temperature=0.7
+        )
+    )
+    data = json.loads(response.text)
+    math_res = calculate_hypocrisy_index(
+        data["s_val"], data["a_val"], data["judge_val"], data["pub_val"], data["cost_val"]
+    )
     return {
-        "score": final_score,
-        "kategoria": kategoria,
-        "stated": stated_est,
-        "action": action_est,
-        "contrast_hits": contrast_hits,
-        "preach_hits": preach_hits
+        "forras": "🤖 Valódi AI Viselkedésgazdaságtani Elemzés (Gemini)",
+        "math": math_res,
+        "params": data,
+        "szoveg": data["rejto_elemzes"]
     }
 
-# --- FEJLÉC ---
-st.title("🎭 Képmutatás-Index & Társadalmi Norma Kalkulátor")
-st.caption("Viselkedésgazdaságtani elemző • Kinyilatkoztatott elvek vs. Valódi tettek • Rejtő Jenő-kompatibilis diagnózissal")
+# --- 2. MOTOR: TARTALÉK HEURISZTIKUS MOTOR (HA NINCS API KULCS) ---
+def analyze_fallback(text: str) -> dict:
+    t = text.lower()
+    contrast_hits = sum(1 for w in ["de ", "közben", "viszont", "mégis", "miközben", "titokban", "kivéve"] if w in t)
+    preach_hits = sum(1 for w in ["hirdet", "prédikál", "elítél", "posztol", "követel", "oktat", "hangsúlyoz", "elvem"] if w in t)
 
-tab_calc, tab_chat = st.tabs(["📊 1. Képmutatás-Index Kalkulátor (Matematikai Modell)", "💬 2. Képmutatás-Detektor Chat (Szituáció Elemző)"])
+    s_val = min(95, 60 + preach_hits * 15)
+    a_val = max(15, 55 - contrast_hits * 20)
+    judge_val = min(90, 30 + preach_hits * 25)
+    pub_val = 75 if any(x in t for x in ["poszt", "linkedin", "facebook", "insta", "mindenkinek"]) else 30
+    cost_val = 30
 
-# === 1. FÜL: MATEMATIKAI KALKULÁTOR ===
-with tab_calc:
-    st.subheader("Számold ki egy tetszőleges emberi megnyilvánulás Képmutatás-Indexét!")
-    st.write("Állítsd be a csúszkákat (akár saját magadra, akár egy ismerősödre), és nézd meg, hol húzódik a határ a **társadalmi kenőanyag** és a **kettős mérce** között.")
+    math_res = calculate_hypocrisy_index(s_val, a_val, judge_val, pub_val, cost_val)
+    cim, leiras = get_fallback_verdict(math_res["score"])
+    return {
+        "forras": "⚙️ Beépített Tartalék Motor (Adj meg AI kulcsot az oldalsávon a mélyebb elemzéshez!)",
+        "math": math_res,
+        "params": {"s_val": s_val, "a_val": a_val, "judge_val": judge_val, "pub_val": pub_val, "cost_val": cost_val},
+        "szoveg": f"**{cim}**\n\n{leiras}"
+    }
 
-    c1, c2 = st.columns(2)
-    with c1:
-        s_val = st.slider("📢 Kinyilatkoztatott Elv erőssége (S) – Mennyire hangosan hirdeti?", 0, 100, 85)
-        a_val = st.slider("🏃 Tényleges Cselekvés (A) – Mennyire tartja be a gyakorlatban?", 0, 100, 30)
-        cost_val = st.slider("💸 Áldozati Költség (C) – Mennyire fájna/drága lenne betartani?", 0, 100, 25,
-                             help="Ha nagyon drága vagy fájdalmas betartani az elvet, a modell enyhítő körülményként kezeli (emberi gyarlóság).")
+# --- OLDALSÁV: API KULCS KEZELÉS (.env / secrets + Kézi bevitel) ---
+with st.sidebar:
+    st.header("🔑 AI Motor Beállítása")
+    env_key = os.getenv("GEMINI_API_KEY", "")
+    if not env_key and "GEMINI_API_KEY" in st.secrets:
+        env_key = st.secrets["GEMINI_API_KEY"]
 
-    with c2:
-        judge_val = st.slider("⚖️ Kioktatási Faktor – Mennyire ítél el másokat ugyanezért?", 0, 100, 70)
-        pub_val = st.slider("📸 Kirakat-effektus (Virtue Signaling) – Mennyire posztolja / fitogtatja?", 0, 100, 60)
+    user_api_key = st.text_input(
+        "Gemini API Kulcs (opcionális):",
+        value=env_key,
+        type="password",
+        help="Ha megadod, a valódi AI elemzi az iróniát és a szubtextust. Ha üres, a tartalék képlet-motor fut."
+    )
+    if user_api_key and GENAI_AVAILABLE:
+        st.success("🟢 Valódi AI Elemző aktív!")
+    else:
+        st.info("🟡 Tartalék heurisztikus motor aktív.")
 
-        with st.expander("📐 A képlet mögötti komoly közgazdaságtan"):
-            st.latex(r"\text{KI} = \min\Big(100,\; \max(0, S - A) \times M \times V \times C\Big)")
-            st.markdown("""
-            * **Morális rés ($S - A$):** A szavak és a tettek közötti távolság.
-            * **Kioktatási szorzó ($M$):** $1.0 \\rightarrow 1.5$ (másokat büntet, magát felmenti).
-            * **Kirakat-szorzó ($V$):** $1.0 \\rightarrow 1.4$ (nyilvános morális tőkekovácsolás).
-            * **Költség-kedvezmény ($C$):** $1.0 \\rightarrow 0.7$ (magas áldozatnál csökken a képmutatás súlya).
-            """)
+# --- FŐOLDAL ---
+st.title("🎭 Képmutatás-Index & Társadalmi Norma Mérő")
+st.caption("Stated vs. Revealed Preference • Valódi AI szubtextus-elemző + Komoly közgazdaságtani képlet + Rejtő Jenő diagnózis")
 
-    # Számítás
-    gap = max(0, s_val - a_val)
-    m_mult = 1.0 + 0.5 * (judge_val / 100.0)
-    v_mult = 1.0 + 0.4 * (pub_val / 100.0)
-    c_disc = 1.0 - 0.3 * (cost_val / 100.0)
+tab_chat, tab_calc = st.tabs(["💬 1. AI Képmutatás-Detektor Chat", "📊 2. Manuális Képlet-Kalkulátor"])
 
-    ki_score = round(min(100.0, gap * m_mult * v_mult * c_disc), 1)
-    cim, leiras = get_verdict(ki_score)
-
-    st.divider()
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("🎭 Képmutatás-Index", f"{ki_score} / 100")
-    m2.metric("📏 Szó–Tett Rés (S - A)", f"{gap} pont")
-    m3.metric("⚖️ Prédikációs Szorzó", f"{m_mult:.2f}x")
-    m4.metric("💸 Áldozati Enyhítés", f"{c_disc:.2f}x")
-
-    st.subheader(cim)
-    st.info(leiras)
-
-# === 2. FÜL: INTERAKTÍV CHAT DETEKTOR ===
+# === 1. FÜL: AI CHAT DETEKTOR ===
 with tab_chat:
-    st.subheader("💬 Meséld el a szituációt, és megsaccolom, mi a helyzet!")
-    st.write("Írj be egy hétköznapi helyzetet (pl. *„Mindenkinek a klímavédelemről posztolok LinkedInen, de a sarki pékségbe is 3 literes dízel terepjáróval járok”* vagy *„Azt mondtam a szomszédnak, hogy csinos a kalapja, pedig borzalmas”*).")
+    st.subheader("💬 Meséld el a szituációt az AI Erkölcsbíróságnak!")
 
     if "hypo_messages" not in st.session_state:
         st.session_state.hypo_messages = [
             {
                 "role": "assistant",
-                "content": "Üdv a Kikötői Erkölcsbíróságon! Írj le egy szituációt (akár saját magadról, akár másról), és kiszámolom, hogy ez még csak **normál társadalmi kenőanyag**, vagy már **Piszkos Fred is elpirulna tőle**!"
+                "content": "Üdv a Kikötői Erkölcsbíróságon! Írj le egy hétköznapi helyzetet (akár finom iróniával, kulcsszavak nélkül), és az AI megbecsüli az 5 viselkedésgazdaságtani változót, majd kiszámolja a **Képmutatás-Indexet**!"
             }
         ]
 
-    # Gyors példagombok, hogy egy kattintással ki lehessen próbálni
     ex1, ex2, ex3 = st.columns(3)
     sample_prompt = None
-    if ex1.button("🥗 Diéta & Éjféli hűtő"):
-        sample_prompt = "Napközben mindenkinek a tiszta étkezésről prédikálok az irodában, de éjfélkor titokban megeszek fél tepsi zserbót."
-    if ex2.button("🎩 Udvariasság a szomszéddal"):
-        sample_prompt = "Azt mondtam a szomszédnak a liftben, hogy milyen remekül néz ki, pedig látszott rajta, hogy most kelt fel."
-    if ex3.button("🌍 Zöld LinkedIn posztok & SUV"):
-        sample_prompt = "Nyilvánosan elítélem a környezetszennyező cégeket LinkedInen, miközben minden hétvégén fapados repülővel járok városnézésre."
+    if ex1.button("💼 Vállalati Work-Life Balance"):
+        sample_prompt = "Tegnap tartottam egy lelkesítő előadást a csapatnak a munka-magánélet egyensúly fontosságáról, aztán este fél 11-kor kiosztottam nekik a hétvégi sürgős feladatokat."
+    if ex2.button("🎩 Kegyes udvariasság"):
+        sample_prompt = "Azt mondtam a szomszédnak a liftben, hogy milyen remekül fest, pedig látszott rajta, hogy három napja nem aludt."
+    if ex3.button("🌍 Zöld LinkedIn & Magánrepülő"):
+        sample_prompt = "Minden héten posztolok a fenntarthatóságról LinkedInen, de egy 40 perces belföldi tárgyalásra is magángéppel repülök."
 
     for msg in st.session_state.hypo_messages:
         with st.chat_message(msg["role"]):
@@ -158,16 +166,53 @@ with tab_chat:
         with st.chat_message("user"):
             st.markdown(prompt_to_process)
 
-        res = analyze_chat_scenario(prompt_to_process)
-        cim, rejtő_szoveg = get_verdict(res["score"])
+        with st.spinner("Az AI elemzi a szavak és tettek közötti szakadékot..."):
+            if user_api_key and GENAI_AVAILABLE:
+                try:
+                    res = analyze_with_ai(prompt_to_process, user_api_key)
+                except Exception as e:
+                    st.warning(f"AI hiba történt ({e}), átváltottam a tartalék motorra.")
+                    res = analyze_fallback(prompt_to_process)
+            else:
+                res = analyze_fallback(prompt_to_process)
+
+        score = res["math"]["score"]
+        kategoria = "🤝 Normál Társadalmi Norma / Kegyes Udvariasság" if score < 35.0 else "🎭 Képmutatás-gyanús Kettős Mérce"
+        p = res["params"]
 
         reply = f"""
-### {res['kategoria']}
-**Becsült Képmutatás-Index:** `{res['score']} / 100` *(Kinyilatkoztatott elv: ~{res['stated']}% vs. Tényleges tett: ~{res['action']}%)*
+### {kategoria} — **{score} / 100 pont**
+*{res['forras']}*
 
-**{cim}**  
-{rejtő_szoveg}
+{res['szoveg']}
+
+📊 **Becsült paraméterek:** Elv ($S$): `{p['s_val']}%` | Tett ($A$): `{p['a_val']}%` | Kioktatás: `{p['judge_val']}%` | Kirakat: `{p['pub_val']}%` | Áldozati költség: `{p['cost_val']}%`
 """
         st.session_state.hypo_messages.append({"role": "assistant", "content": reply})
         with st.chat_message("assistant"):
             st.markdown(reply)
+
+# === 2. FÜL: MANUÁLIS KALKULÁTOR ===
+with tab_calc:
+    st.subheader("Számold ki kézzel a Képmutatás-Indexet!")
+    c1, c2 = st.columns(2)
+    with c1:
+        s_val = st.slider("📢 Kinyilatkoztatott Elv erőssége (S):", 0, 100, 85)
+        a_val = st.slider("🏃 Tényleges Cselekvés (A):", 0, 100, 30)
+        cost_val = st.slider("💸 Áldozati Költség (C):", 0, 100, 25)
+    with c2:
+        judge_val = st.slider("⚖️ Kioktatási Faktor:", 0, 100, 70)
+        pub_val = st.slider("📸 Kirakat-effektus (Virtue Signaling):", 0, 100, 60)
+
+    calc_res = calculate_hypocrisy_index(s_val, a_val, judge_val, pub_val, cost_val)
+    cim, leiras = get_fallback_verdict(calc_res["score"])
+
+    st.divider()
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("🎭 Képmutatás-Index", f"{calc_res['score']} / 100")
+    m2.metric("📏 Szó–Tett Rés (S - A)", f"{calc_res['gap']} pont")
+    m3.metric("⚖️ Prédikációs Szorzó", f"{calc_res['m_mult']}x")
+    m4.metric("💸 Áldozati Enyhítés", f"{calc_res['c_disc']}x")
+
+    st.subheader(cim)
+    st.info(leiras)
