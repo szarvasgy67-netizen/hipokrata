@@ -458,35 +458,6 @@ with tab_trainer:
             with st.spinner("Az AI kommunikációs edző elemzi a mondatodat..."):
                 if user_api_key and GENAI_AVAILABLE:
                     client = genai.Client(api_key=user_api_key)
-                    tr_prompt = f"""
-                    Te egy sztoikus és keresztény értékrendű kommunikációs edző vagy, Rejtő Jenő finom humorával.
-                    A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST ('igazságot szólván szeretetben'):
-                    1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
-                    2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
-                    3. Pontosan különítsd el a szereplőket (ki kinek a rokona, és kire vonatkoznak a jelzők)!
-
-                    Szituáció: {selected_scen}
-                    A tanuló tervezett válasza: "{user_reply}"
-
-                    Értékeld a válaszát 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
-                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
-                    """
-                    try:
-resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt)
-coach_feedback = resp.text
-except Exception:
-try:
-resp = client.models.generate_content(model="gemini-3.5-flash", contents=tr_prompt)
-coach_feedback = resp.text
-except Exception as e:
-coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Maradj a rövid, ténybeli, minősítés nélküli mondatoknál!"
-else:
-coach_feedback = "⚙️ Tartalék Edző Mód: Ellenőrizd, hogy nincs-e benne hízelgés (hazugság) vagy vádirat ('miért', 'bezzeg')!"
-st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
-st.divider()
-for msg in reversed(st.session_state.trainer_messages):
-with st.chat_message(msg["role"]):
-st.markdown(msg["content"])
                     try:
                         resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt)
                         coach_feedback = resp.text
