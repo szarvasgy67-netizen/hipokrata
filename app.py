@@ -10,6 +10,9 @@ except ImportError:
     GENAI_AVAILABLE = False
 
 st.set_page_config(page_title="Képmutatás-Index & Társadalmi Norma Mérő", page_icon="🎭", layout="wide")
+def clear_field(key_name: str):
+    if key_name in st.session_state:
+        st.session_state[key_name] = ""
 
 # --- KOMOLY KÖZGAZDASÁGTANI KÉPLET ---
 def calculate_hypocrisy_index(s_val: float, a_val: float, judge_val: float, pub_val: float, cost_val: float) -> dict:
