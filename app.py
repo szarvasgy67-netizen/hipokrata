@@ -382,9 +382,6 @@ with tab_survival:
         ]
         selected_scen = st.selectbox("🎯 Válassz gyakorló szituációt:", TRAIN_SCENARIOS, key="tr_scen_sel")
 
-
-    selected_scen = st.selectbox("🎯 Válassz gyakorló szituációt:", TRAIN_SCENARIOS, key="tr_scen_sel")
-
     if "trainer_messages" not in st.session_state:
         st.session_state.trainer_messages = [
             {
