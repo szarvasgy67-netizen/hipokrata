@@ -232,7 +232,7 @@ with tab_chat:
                                 f"Előző ítélet kivonata:\n{last_ai_verdict}\n\nVédekezés:\n\"{appeal_1}\"\n\n"
                                 "Tömören (3-4 mondatban) értékeld a védekezést: ha jogos, ismerd el és adj KORRIGÁLT Képmutatás-Indexet és KORRIGÁLT 1-10-es jegyeket!"
                             )
-                            fast_cfg = get_fast_config(max_tokens=400)
+                            fast_cfg = get_fast_config(max_tokens=650)
                             try:
                                 resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app_prompt, config=fast_cfg)
                             except Exception:
