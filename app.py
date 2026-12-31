@@ -15,6 +15,20 @@ def clear_field(key_name: str):
     if key_name in st.session_state:
         st.session_state[key_name] = ""
 
+def get_fast_config(max_tokens: int = 500, is_json: bool = False, sys_inst: str = None):
+    if not GENAI_AVAILABLE:
+        return None
+    kwargs = {
+        "thinking_config": types.ThinkingConfig(thinking_budget=0),
+        "max_output_tokens": max_tokens,
+        "temperature": 0.7
+    }
+    if is_json:
+        kwargs["response_mime_type"] = "application/json"
+    if sys_inst:
+        kwargs["system_instruction"] = sys_inst
+    return types.GenerateContentConfig(**kwargs)
+
 # --- KOMOLY KÖZGAZDASÁGTANI KÉPLET ---
 def calculate_hypocrisy_index(s_val: float, a_val: float, judge_val: float, pub_val: float, cost_val: float) -> dict:
     gap = max(0.0, s_val - a_val)
@@ -60,79 +74,32 @@ def get_fallback_verdict(score: float):
 # --- 1. MOTOR: TÖBBSZEREPLŐS AI ELEMZŐ + KERESZTÉNY ETIKAI BIZONYÍTVÁNY ---
 def analyze_with_ai(text: str, api_key: str) -> dict:
     client = genai.Client(api_key=api_key)
-    system_prompt = """
-    Te egy viselkedésgazdaságtani elemző és erkölcsbíró vagy, aki Rejtő Jenő (Piszkos Fred, Fülig Jimmy, Vanek úr)
-    finom, önironikus humorával fogalmaz, de értékrendjében a KERESZTÉNY ETIKAI ALAPÉRTÉKEKET
-    (igazmondás, felebaráti szeretet/irgalom, békességre törekvés, álszentség kerülése – 'igazságot szólván szeretetben') veszi mércéül.
+    system_prompt = (
+        "Te egy viselkedésgazdaságtani elemző és erkölcsbíró vagy, aki Rejtő Jenő (Piszkos Fred, Fülig Jimmy, Vanek úr) "
+        "finom, önironikus humorával fogalmaz, de értékrendjében a KERESZTÉNY ETIKAI ALAPÉRTÉKEKET "
+        "(igazmondás, felebaráti szeretet/irgalom, békességre törekvés, álszentség kerülése – 'igazságot szólván szeretetben') veszi mércéül. "
+        "Mindig külön-külön elemezd és osztályozd (1-től 10-ig, ahol a 10 a legjobb!) a történet szereplőit! "
+        "Pontos szereplő-azonosítás: figyelj, ki kinek a rokona, és kire vonatkoznak a jelzők! "
+        "Adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi szerkezettel: "
+        '{"szereplok": [{"nev": "Szereplő", "s_val": 0-100, "a_val": 0-100 (ha kifelé szabálykövetést mutat, de a háttérben szabotálja, legyen KISEBB mint s_val, pl. 20-35!), '
+        '"judge_val": 0-100, "pub_val": 0-100 (ha NYÍLTAN, őszintén kimondja az igazat, legyen ALACSONY, pl. 10-25!), "cost_val": 0-100, '
+        '"jegy_oszinteseg": 1-10, "jegy_diszkrecio": 1-10, "jegy_alszentseg_mentes": 1-10, "jegy_irgalom": 1-10, "jegy_bekesseg": 1-10, '
+        '"indoklas": "2 mondatos Rejtő Jenő-stílusú értékelés."}], "osszegzes": "2-3 mondatos Rejtő-stílusú végső ítélet."}'
+    )
 
-    Mindig külön-külön elemezd és osztályozd (1-től 10-ig, ahol a 10 a legjobb!) a történet szereplőit!
-    Pontos szereplő-azonosítás: figyelj, ki kinek a rokona, és kire vonatkoznak a jelzők!
-
-    Adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi szerkezettel:
-    {
-      "szereplok": [
-        {
-          "nev": "Szereplő megnevezése (pl. Férj / Mesélő, Feleség, Anyós, Fiú)",
-          "s_val": 0-100 közötti szám (Kinyilatkoztatott elv / kifelé mutatott kép),
-          "a_val": 0-100 közötti szám (Tényleges tett az adott elvvel kapcsolatban: ha kifelé áhítatot/szabálykövetést mutat, de a háttérben szabotálja, akkor legyen KISEBB mint az s_val, pl. 20-35!),
-          "judge_val": 0-100 közötti szám (Mások számonkérése / ítélkezés),
-          "pub_val": 0-100 közötti szám (Kirakat-effektus: ha NYÍLTAN, őszintén kimondja az igazat, akkor legyen ALACSONY, pl. 10-25!),
-          "cost_val": 0-100 közötti szám (Áldozati költség / kényelmetlenség),
-          "jegy_oszinteseg": 1-10 egész szám (10 = teljesen egyenes, hamisságtól mentes),
-          "jegy_diszkrecio": 1-10 egész szám (10 = az igazságot szeretetben, tapintattal képviseli),
-          "jegy_alszentseg_mentes": 1-10 egész szám (10 = 0% képmutatás, 1 = farizeusi kirakat-viselkedés),
-          "jegy_irgalom": 1-10 egész szám (10 = megértő, felebaráti szeretet),
-          "jegy_bekesseg": 1-10 egész szám (10 = békét épít felesleges rombolás nélkül),
-          "indoklas": "2 mondatos Rejtő Jenő-stílusú, szellemes értékelés erről az adott szereplőről."
-        }
-      ],
-      "osszegzes": "2-3 mondatos Rejtő-stílusú, mégis építő keresztény-sztoikus végső ítélet a történetről."
-    }
-    """
-
+    cfg = get_fast_config(max_tokens=800, is_json=True, sys_inst=system_prompt)
     try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=text,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                response_mime_type="application/json",
-                temperature=0.7
-            )
-        )
+        response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=text, config=cfg)
     except Exception:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash",
-            contents=text,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                response_mime_type="application/json",
-                temperature=0.7
-            )
-        )
+        response = client.models.generate_content(model="gemini-3.5-flash", contents=text, config=cfg)
 
     data = json.loads(response.text)
-
     eredmeny_lista = []
     for sz in data["szereplok"]:
-        math_res = calculate_hypocrisy_index(
-            sz["s_val"], sz["a_val"], sz["judge_val"], sz["pub_val"], sz["cost_val"]
-        )
-        jegyek = [
-            sz.get("jegy_oszinteseg", 5),
-            sz.get("jegy_diszkrecio", 5),
-            sz.get("jegy_alszentseg_mentes", 5),
-            sz.get("jegy_irgalom", 5),
-            sz.get("jegy_bekesseg", 5)
-        ]
+        math_res = calculate_hypocrisy_index(sz["s_val"], sz["a_val"], sz["judge_val"], sz["pub_val"], sz["cost_val"])
+        jegyek = [sz.get("jegy_oszinteseg", 5), sz.get("jegy_diszkrecio", 5), sz.get("jegy_alszentseg_mentes", 5), sz.get("jegy_irgalom", 5), sz.get("jegy_bekesseg", 5)]
         atlag = round(sum(jegyek) / len(jegyek), 2)
-        eredmeny_lista.append({
-            "nev": sz["nev"],
-            "math": math_res,
-            "params": sz,
-            "atlag": atlag,
-            "indoklas": sz["indoklas"]
-        })
+        eredmeny_lista.append({"nev": sz["nev"], "math": math_res, "params": sz, "atlag": atlag, "indoklas": sz["indoklas"]})
 
     return {
         "forras": "🤖 Többszereplős AI Viselkedésgazdaságtani & Erkölcsi Bizonyítvány",
@@ -170,19 +137,15 @@ with st.sidebar:
     if not env_key and "GEMINI_API_KEY" in st.secrets:
         env_key = st.secrets["GEMINI_API_KEY"]
 
-    user_api_key = st.text_input(
-        "Gemini API Kulcs (opcionális):",
-        value=env_key,
-        type="password"
-    )
+    user_api_key = st.text_input("Gemini API Kulcs (opcionális):", value=env_key, type="password")
     if user_api_key and GENAI_AVAILABLE:
-        st.success("🟢 Valódi AI Elemző aktív!")
+        st.success("🟢 Villámgyors AI Elemző aktív!")
     else:
         st.info("🟡 Tartalék heurisztikus motor aktív.")
 
 # --- FŐOLDAL ---
 st.title("🎭 Képmutatás-Index & Keresztény Erkölcsi Bizonyítvány")
-st.caption("Stated vs. Revealed Preference • Többszereplős AI Osztályozó + Túlélési Stratégia + Szelektív Igazmondás Tréner")
+st.caption("Stated vs. Revealed Preference • Többszereplős AI Osztályozó + Fellebbezés + Túlélési Stratégia + Szelektív Igazmondás Tréner")
 
 tab_chat, tab_calc, tab_survival, tab_trainer, tab_diploma = st.tabs([
     "💬 1. AI Bizonyítvány & Detektor",
@@ -191,7 +154,6 @@ tab_chat, tab_calc, tab_survival, tab_trainer, tab_diploma = st.tabs([
     "🎓 4. Szelektív Igazmondás Tréner",
     "📜 5. Hivatalos Kikötői Diploma"
 ])
-
 
 # === 1. FÜL: TÖBBSZEREPLŐS AI DETEKTOR & BIZONYÍTVÁNY ===
 with tab_chat:
@@ -225,25 +187,17 @@ with tab_chat:
     if prompt_to_process and prompt_to_process.strip():
         st.session_state.hypo_messages.append({"role": "user", "content": prompt_to_process})
 
-        with st.spinner("Az Erkölcsbíróság külön-külön osztályozza a szereplőket..."):
+        with st.spinner("Az Erkölcsbíróság villámgyorsan osztályozza a szereplőket..."):
             if user_api_key and GENAI_AVAILABLE:
                 try:
                     res = analyze_with_ai(prompt_to_process, user_api_key)
                 except Exception as e:
                     st.warning(f"AI hiba történt ({e}), átváltottam a tartalék motorra.")
                     fb = analyze_fallback(prompt_to_process)
-                    res = {
-                        "forras": fb["forras"],
-                        "szereplok": [{"nev": "Főszereplő", "math": fb["math"], "params": fb["params"], "atlag": 5.8, "indoklas": fb["szoveg"]}],
-                        "osszegzes": "Tartalék üzemmód."
-                    }
+                    res = {"forras": fb["forras"], "szereplok": [{"nev": "Főszereplő", "math": fb["math"], "params": fb["params"], "atlag": 5.8, "indoklas": fb["szoveg"]}], "osszegzes": "Tartalék üzemmód."}
             else:
                 fb = analyze_fallback(prompt_to_process)
-                res = {
-                    "forras": fb["forras"],
-                    "szereplok": [{"nev": "Főszereplő", "math": fb["math"], "params": fb["params"], "atlag": 5.8, "indoklas": fb["szoveg"]}],
-                    "osszegzes": "Tartalék üzemmód."
-                }
+                res = {"forras": fb["forras"], "szereplok": [{"nev": "Főszereplő", "math": fb["math"], "params": fb["params"], "atlag": 5.8, "indoklas": fb["szoveg"]}], "osszegzes": "Tartalék üzemmód."}
 
         reply_parts = [f"*{res['forras']}*\n"]
         for sz in res["szereplok"]:
@@ -260,55 +214,39 @@ with tab_chat:
                 f"| **{p.get('jegy_oszinteseg', '-')}/10** | **{p.get('jegy_diszkrecio', '-')}/10** | **{p.get('jegy_alszentseg_mentes', '-')}/10** | **{p.get('jegy_irgalom', '-')}/10** | **{p.get('jegy_bekesseg', '-')}/10** | **{atlag} / 10** |\n"
             )
         reply_parts.append(f"---\n**⚖️ Kikötői Ítélet:** {res['osszegzes']}")
-        reply = "\n".join(reply_parts)
+        st.session_state.hypo_messages.append({"role": "assistant", "content": "\n".join(reply_parts)})
 
-        st.session_state.hypo_messages.append({"role": "assistant", "content": reply})
+    # --- GYORSÍTOTT FELLEBBEZÉS / VÉDEKEZÉS AZ 1. FÜLÖN ---
+    if len(st.session_state.hypo_messages) > 1:
+        with st.expander("⚖️ Igazságtalan volt a bíróság? Nyújts be Fellebbezést / Védőbeszédet!"):
+            appeal_1 = st.text_area("🗣️ Írd le a védekezésedet:", placeholder="Pl.: De hiszen én nem mondtam ki hangosan, amit gondoltam...", height=75, key="appeal_box_1")
+            if st.button("⚖️ Fellebbezés beküldése", key="appeal_btn_1"):
+                if appeal_1.strip():
+                    last_ai_verdict = st.session_state.hypo_messages[-1]["content"][:650]
+                    st.session_state.hypo_messages.append({"role": "user", "content": f"**⚖️ FELLEBBEZÉS:** {appeal_1}"})
+                    with st.spinner("A Fellebbviteli Bíróság újratárgyalja..."):
+                        if user_api_key and GENAI_AVAILABLE:
+                            client = genai.Client(api_key=user_api_key)
+                            app_prompt = (
+                                "Te a Kikötői Fellebbviteli Erkölcsbíróság elnöke vagy (Rejtő Jenő humorával és keresztény-sztoikus igazságérzettel). "
+                                f"Előző ítélet kivonata:\n{last_ai_verdict}\n\nVédekezés:\n\"{appeal_1}\"\n\n"
+                                "Tömören (3-4 mondatban) értékeld a védekezést: ha jogos, ismerd el és adj KORRIGÁLT Képmutatás-Indexet és KORRIGÁLT 1-10-es jegyeket!"
+                            )
+                            fast_cfg = get_fast_config(max_tokens=400)
+                            try:
+                                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app_prompt, config=fast_cfg)
+                            except Exception:
+                                resp = client.models.generate_content(model="gemini-3.5-flash", contents=app_prompt, config=fast_cfg)
+                            new_verdict = f"### 🏛️ Fellebbviteli Ítélet\n\n{resp.text}"
+                        else:
+                            new_verdict = "🏛️ **Tartalék Felülvizsgálat:** A bíróság enyhítő körülményként rögzítette a védekezésedet!"
+                    st.session_state.hypo_messages.append({"role": "assistant", "content": new_verdict})
+                    st.rerun()
 
     st.divider()
     for msg in reversed(st.session_state.hypo_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-    # --- FELLEBBEZÉS / VÉDEKEZÉS AZ 1. FÜLÖN ---
-    if len(st.session_state.hypo_messages) > 1:
-        with st.expander("⚖️ Igazságtalan volt a bíróság? Nyújts be Fellebbezést / Védőbeszédet!"):
-            appeal_1 = st.text_area(
-                "🗣️ Írd le a védekezésedet (miért nem volt igazságos az előző pontozás?):",
-                placeholder="Pl.: De hiszen én nem mondtam ki hangosan, amit gondoltam, csak jó szándékkal próbáltam...",
-                height=80,
-                key="appeal_box_1"
-            )
-            if st.button("⚖️ Fellebbezés beküldése & Ítélet felülvizsgálata", key="appeal_btn_1"):
-                if appeal_1.strip():
-                    last_ai_verdict = st.session_state.hypo_messages[-1]["content"]
-                    st.session_state.hypo_messages.append({"role": "user", "content": f"**⚖️ FELLEBBEZÉS:** {appeal_1}"})
-
-                    with st.spinner("A Kikötői Fellebbviteli Bíróság újratárgyalja az ügyet..."):
-                        if user_api_key and GENAI_AVAILABLE:
-                            client = genai.Client(api_key=user_api_key)
-                            app_prompt = f"""
-                            Te a Kikötői Fellebbviteli Erkölcsbíróság elnöke vagy (Rejtő Jenő finom humorával és keresztény-sztoikus igazságérzettel).
-                            Az előző ítéleted ez volt:
-                            {last_ai_verdict}
-
-                            A vádlott/résztvevő most benyújtotta a védekezését:
-                            "{appeal_1}"
-
-                            Ha jogos az érvelése (pl. félreértetted a szándékát vagy a kontextust), nagyvonalúan, humorral ismerd el,
-                            és adj neki KORRIGÁLT Képmutatás-Indexet és KORRIGÁLT 1-10-es jegyeket! Ha továbbra is sántít a védekezés,
-                            akkor szellemesen cáfold meg.
-                            """
-                            try:
-                                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app_prompt)
-                                new_verdict = f"### 🏛️ Fellebbviteli Ítélet (Felülvizsgálat)\n\n{resp.text}"
-                            except Exception:
-                                resp = client.models.generate_content(model="gemini-3.5-flash", contents=app_prompt)
-                                new_verdict = f"### 🏛️ Fellebbviteli Ítélet (Felülvizsgálat)\n\n{resp.text}"
-                        else:
-                            new_verdict = "🏛️ **Tartalék Felülvizsgálat:** A bíróság tudomásul vette a védekezésedet és enyhítő körülményként rögzítette!"
-
-                    st.session_state.hypo_messages.append({"role": "assistant", "content": new_verdict})
-                    st.rerun()
-
 # === 2. FÜL: MANUÁLIS KALKULÁTOR ===
 with tab_calc:
     st.subheader("Számold ki kézzel a Képmutatás-Indexet!")
@@ -332,6 +270,7 @@ with tab_calc:
     m4.metric("💸 Áldozati Enyhítés", f"{calc_res['c_disc']}x")
     st.subheader(cim)
     st.info(leiras)
+
 # === 3. FÜL: TÚLÉLÉSI STRATÉGIA KÉPMUTATÓK TENGERÉN ===
 with tab_survival:
     st.header("🧭 Túlélési Stratégia Képmutatók Tengerén")
@@ -433,7 +372,6 @@ with tab_survival:
             "„Érdekes nézőpont, maradjunk ennyiben.”"
         ]
     })
-
 # === 4. FÜL: SZELEKTÍV IGAZMONDÁS & DISZKRÉCIÓ AI TRÉNER ===
 with tab_trainer:
     st.header("🎓 Szelektív Igazmondás Tréner: Hogyan maradj 100% őszinte balhé nélkül?")
@@ -474,7 +412,7 @@ with tab_trainer:
         st.session_state.trainer_messages = [
             {
                 "role": "assistant",
-                "content": "Üdv az edzőteremben! Írd le fentre a szituációt, alulra pedig a **tervezett válaszodat**, és kielemezzük, van-e benne hazugság vagy robbanásveszély!"
+                "content": "Üdv az edzőteremben! Írd le fentre a szituációt, alulra pedig a **tervezett válaszodat**, és villámgyorsan kielemezzük!"
             }
         ]
 
@@ -497,34 +435,27 @@ with tab_trainer:
                 "content": f"**Szituáció:** *{selected_scen}*\n\n**Az én válaszom:** „{user_reply}”"
             })
 
-            with st.spinner("Az AI kommunikációs edző elemzi a mondatodat..."):
+            with st.spinner("Az AI Edző villámgyorsan elemzi a mondatodat..."):
                 if user_api_key and GENAI_AVAILABLE:
                     client = genai.Client(api_key=user_api_key)
-                    tr_prompt = f"""
-                    Te egy sztoikus és keresztény értékrendű kommunikációs edző vagy, Rejtő Jenő finom humorával.
-                    A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST ('igazságot szólván szeretetben'):
-                    1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás).
-                    2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség).
-                    3. ÉRTSD A FINOM IRÓNIÁT ÉS EUFEMIZMUST: Ha valaki finoman, célzással fogalmaz meg egy kényes tényt
-                       (pl. 'úgy tűnt, nem ő tervezte a távozást' = nem önszántából ment el), ne vedd szó szerint,
-                       hanem értékeld a diplomáciai eleganciát!
-
-                    Szituáció (háttér): {selected_scen}
-                    A tanuló kimondott válasza: "{user_reply}"
-
-                    KIZÁRÓLAG 'A tanuló kimondott válasza' mondatot osztályozd 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
-                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot
-
-
-                    Értékeld a válaszát 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10)
-                    és adj egy konkrét, 0% hazugságot tartalmazó "Vanek úr-féle" mondatjavaslatot!
-                    """
+                    tr_prompt = (
+                        "Te egy sztoikus és keresztény értékrendű kommunikációs edző vagy, Rejtő Jenő finom humorával. "
+                        "A tanuló azt gyakorolja, hogyan használja a SZELEKTÍV IGAZMONDÁST ('igazságot szólván szeretetben'): "
+                        "1. EGYETLEN HAZUG vagy hízelgő szó se legyen benne (0% képmutatás). "
+                        "2. Ne robbantson ki felesleges háborút (alacsony konfliktus-költség). "
+                        "3. ÉRTSD A FINOM IRÓNIÁT ÉS EUFEMIZMUST: Ha valaki célzással fogalmaz meg egy kényes tényt, ne vedd szó szerint! "
+                        f"Szituáció (belső háttér): {selected_scen}\n"
+                        f'A tanuló kimondott válasza: "{user_reply}"\n\n'
+                        "KIZÁRÓLAG 'A tanuló kimondott válasza' mondatot osztályozd tömören 1-10-es jegyekkel (Őszinteség /10, Diszkréció /10, Békesség /10) "
+                        "és adj egy konkrét, 0% hazugságot tartalmazó 'Vanek úr-féle' mondatjavaslatot!"
+                    )
+                    fast_cfg = get_fast_config(max_tokens=450)
                     try:
-                        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt)
+                        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=tr_prompt, config=fast_cfg)
                         coach_feedback = resp.text
                     except Exception:
                         try:
-                            resp = client.models.generate_content(model="gemini-3.5-flash", contents=tr_prompt)
+                            resp = client.models.generate_content(model="gemini-3.5-flash", contents=tr_prompt, config=fast_cfg)
                             coach_feedback = resp.text
                         except Exception as e:
                             coach_feedback = f"⚠️ AI hiba ({e}). Tipp: Maradj a rövid, ténybeli, minősítés nélküli mondatoknál!"
@@ -533,40 +464,38 @@ with tab_trainer:
 
             st.session_state.trainer_messages.append({"role": "assistant", "content": coach_feedback})
 
-    st.divider()
-    for msg in reversed(st.session_state.trainer_messages):
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-        # --- FELLEBBEZÉS / VÉDEKEZÉS A 4. FÜLÖN ---
+    # --- GYORSÍTOTT FELLEBBEZÉS / VÉDEKEZÉS A 4. FÜLÖN ---
     if len(st.session_state.trainer_messages) > 1:
         with st.expander("⚖️ Vitatod az Edző pontozását? Védd meg magad!"):
-            appeal_4 = st.text_area(
-                "🗣️ Miért volt jó a válaszod? (Védőbeszéd az Edzőnek):",
-                placeholder="Pl.: Nem léptem bírói szerepbe, csak tényszerűen lezártam a vitát...",
-                height=80,
-                key="appeal_box_4"
-            )
-            if st.button("⚖️ Védekezés elküldése az Edzőnek", key="appeal_btn_4"):
+            appeal_4 = st.text_area("🗣️ Miért volt jó a válaszod? (Védőbeszéd):", placeholder="Pl.: Nem léptem bírói szerepbe, vagy finom iróniával utaltam rá...", height=75, key="appeal_box_4")
+            if st.button("⚖️ Védekezés elküldése", key="appeal_btn_4"):
                 if appeal_4.strip():
-                    last_coach = st.session_state.trainer_messages[-1]["content"]
+                    last_coach = st.session_state.trainer_messages[-1]["content"][:650]
                     st.session_state.trainer_messages.append({"role": "user", "content": f"**⚖️ VÉDŐBESZÉD:** {appeal_4}"})
-
                     with st.spinner("Az Edző újraszámolja a jegyeidet..."):
                         if user_api_key and GENAI_AVAILABLE:
                             client = genai.Client(api_key=user_api_key)
                             app4_prompt = (
                                 "Te a sztoikus-keresztény kommunikációs edző vagy (Rejtő Jenő humorával). "
-                                f"Az előző értékelésed ez volt:\n{last_coach}\n\n"
-                                f'A tanuló most megvédte magát ezzel az érveléssel:\n"{appeal_4}"\n\n'
-                                "Értékeld a védőbeszédét! Ha jogos, amit mond, ismerd el sportszerűen (mint amikor Vanek úrnak mégis igaza lesz), "
-                                "és adj neki KORRIGÁLT jegyeket (Őszinteség /10, Diszkréció /10, Békesség /10)!"
+                                f"Előző értékelés kivonata:\n{last_coach}\n\nVédőbeszéd:\n\"{appeal_4}\"\n\n"
+                                "Tömören (3-4 mondatban) értékeld a védőbeszédet! Ha jogos, ismerd el sportszerűen (mint amikor Vanek úrnak mégis igaza lesz), "
+                                "és adj KORRIGÁLT jegyeket (Őszinteség /10, Diszkréció /10, Békesség /10)!"
                             )
+                            fast_cfg = get_fast_config(max_tokens=380)
                             try:
-                                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app4_prompt)
-                                coach_re = f"### 🏛️ Edzői Felülvizsgálat\n\n{resp.text}"
+                                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=app4_prompt, config=fast_cfg)
                             except Exception:
-                                resp = client.models.generate_content(model="gemini-3.5-flash", contents=app4_prompt)
-                                coach_re = f"### 🏛️ Edzői Felülvizsgálat\n\n{resp.text}"
+                                resp = client.models.generate_content(model="gemini-3.5-flash", contents=app4_prompt, config=fast_cfg)
+                            coach_re = f"### 🏛️ Edzői Felülvizsgálat\n\n{resp.text}"
+                        else:
+                            coach_re = "🏛️ **Edzői Felülvizsgálat:** Jogos a felvetés, a jegyeidet felfelé korrigáltuk!"
+                    st.session_state.trainer_messages.append({"role": "assistant", "content": coach_re})
+                    st.rerun()
+
+    st.divider()
+    for msg in reversed(st.session_state.trainer_messages):
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
 # === 5. FÜL: HIVATALOS KIKÖTŐI DIPLOMA & ERŐSSÉG-GYENGESÉG MÉRLEG ===
 with tab_diploma:
@@ -592,7 +521,7 @@ with tab_diploma:
             "atlag": "8.2 / 10"
         }
 
-        with st.spinner("A Dékanátus (Piszkos Fred és Vanek úr) aláírja a diplomádat..."):
+        with st.spinner("A Dékanátus villámgyorsan aláírja a diplomádat..."):
             if user_api_key and GENAI_AVAILABLE:
                 client = genai.Client(api_key=user_api_key)
                 dip_prompt = (
@@ -601,12 +530,9 @@ with tab_diploma:
                     "Adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi kulcsokkal: "
                     '"erosseg_cim", "erosseg_leiras", "bukas_cim", "bukas_leiras", "vegso_minosites", "atlag".'
                 )
+                cfg = get_fast_config(max_tokens=450, is_json=True)
                 try:
-                    resp = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=dip_prompt,
-                        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7)
-                    )
+                    resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=dip_prompt, config=cfg)
                     dip_data = json.loads(resp.text)
                 except Exception:
                     dip_data = default_dip
