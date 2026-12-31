@@ -53,19 +53,32 @@ def get_fallback_verdict(score: float):
             "a kabinban már csapolod a kapitány rumoshordóját – és még te vagy felháborodva, ha valaki szimatol."
         )
 
-# --- 1. MOTOR: VALÓDI AI ELEMZŐ (GEMINI STRUCTURED JSON) ---
+# --- 1. MOTOR: TÖBBSZEREPLŐS AI ELEMZŐ (GEMINI STRUCTURED JSON) ---
 def analyze_with_ai(text: str, api_key: str) -> dict:
     client = genai.Client(api_key=api_key)
     system_prompt = """
     Te egy viselkedésgazdaságtani elemző vagy, aki Rejtő Jenő (Piszkos Fred, Fülig Jimmy, Vanek úr) stílusában fogalmaz,
     de a háttérben kőkemény közgazdaságtani paramétereket (Stated vs. Revealed Preference) becsülsz meg.
-    Elemezd a felhasználó által leírt szituációt, és adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi kulcsokkal:
-    - "s_val": szám 0 és 100 között (Kinyilatkoztatott elv erőssége - mennyire hirdeti/állítja az elvet)
-    - "a_val": szám 0 és 100 között (Tényleges cselekvés - mennyire tartja be a valóságban)
-    - "judge_val": szám 0 és 100 között (Kioktatási faktor - mennyire ítél el másokat ugyanezért)
-    - "pub_val": szám 0 és 100 között (Kirakat-effektus / Virtue Signaling - mennyire posztolja/fitogtatja)
-    - "cost_val": szám 0 és 100 között (Áldozati költség - mennyire drága vagy fájdalmas lenne betartani az elvet)
-    - "rejto_elemzes": magyar nyelvű, szellemes, Rejtő Jenő fordulataival fűszerezett, de közgazdaságilag tűpontos 3-4 mondatos értékelés a konkrét sztoriról.
+    
+    FONTOS: Mindig külön-külön elemezd a történetben szereplő személyeket! Ne mosd össze őket!
+    Aki hangosan kimondja a valóságot, az NEM képmutató (hanem radikálisan őszinte, alacsony pontszámmal).
+    Aki kifelé mást mutat, mint amit a háttérben/asztal alatt tesz, annak magasabb a pontszáma.
+
+    Adj vissza KIZÁRÓLAG egy érvényes JSON objektumot az alábbi szerkezettel:
+    {
+      "szereplok": [
+        {
+          "nev": "Szereplő megnevezése (pl. Férj / Mesélő, Feleség, Főnök)",
+          "s_val": 0-100 közötti szám (Kinyilatkoztatott elv / kifelé mutatott kép),
+          "a_val": 0-100 közötti szám (Tényleges cselekvés / háttérben tett lépés),
+          "judge_val": 0-100 közötti szám (Mások számonkérése / rosszallása),
+          "pub_val": 0-100 közötti szám (Kirakat-effektus / látszat fenntartása),
+          "cost_val": 0-100 közötti szám (Áldozati költség / kényelmetlenség mértéke),
+          "indoklas": "1-2 mondatos Rejtő Jenő-stílusú, szellemes értékelés erről az adott szereplőről."
+        }
+      ],
+      "osszegzes": "2-3 mondatos Rejtő-stílusú végső ítélet arról, ki volt itt a valódi képmutató és ki a Vanek úr."
+    }
     """
 
     response = client.models.generate_content(
@@ -78,14 +91,23 @@ def analyze_with_ai(text: str, api_key: str) -> dict:
         )
     )
     data = json.loads(response.text)
-    math_res = calculate_hypocrisy_index(
-        data["s_val"], data["a_val"], data["judge_val"], data["pub_val"], data["cost_val"]
-    )
+    
+    eredmeny_lista = []
+    for sz in data["szereplok"]:
+        math_res = calculate_hypocrisy_index(
+            sz["s_val"], sz["a_val"], sz["judge_val"], sz["pub_val"], sz["cost_val"]
+        )
+        eredmeny_lista.append({
+            "nev": sz["nev"],
+            "math": math_res,
+            "params": sz,
+            "indoklas": sz["indoklas"]
+        })
+
     return {
-        "forras": "🤖 Valódi AI Viselkedésgazdaságtani Elemzés (Gemini)",
-        "math": math_res,
-        "params": data,
-        "szoveg": data["rejto_elemzes"]
+        "forras": "🤖 Többszereplős AI Viselkedésgazdaságtani Elemzés (Gemini 3.5)",
+        "szereplok": eredmeny_lista,
+        "osszegzes": data["osszegzes"]
     }
 
 # --- 2. MOTOR: TARTALÉK HEURISZTIKUS MOTOR (HA NINCS API KULCS) ---
